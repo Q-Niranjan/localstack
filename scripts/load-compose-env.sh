@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared JSON → export loader for run-stack.sh and check-images.sh.
+# Shared JSON → export loader for run-stack.sh.
 #
 # Optional services (config/base-docker.json → services.optional) take
 # "docker", "local", or false. "local" means the process runs on the host;
@@ -93,6 +93,7 @@ load_compose_env() {
     export MINIO_ENDPOINT="minio:9000"
   fi
   export MINIO_ENDPOINT_FROM_DOCKER="$MINIO_ENDPOINT"
+  # Host-local processes: bundled MinIO is published on ports.minio; external host MinIO uses minioEndpoint.
   export MINIO_ENDPOINT_FROM_HOST="${MINIO_ENDPOINT//host.docker.internal/localhost}"
 
   # Compose profiles = services whose mode is docker. "local" and false are omitted
@@ -172,6 +173,11 @@ load_compose_env() {
   export PORT_CONSENT_PARTNER="$(jq_val '.ports.consentPartner')"
   export PORT_STAFF_UI="$(jq_val '.ports.staffUi')"
   export PORT_EDGE="$(jq_val '.ports.edge // 3080')"
+  export PORT_MINIO="$(jq_val '.ports.minio // 9000')"
+  export PORT_MINIO_CONSOLE="$(jq_val '.ports.minioConsole // 9001')"
+  if [ "$MINIO_BUNDLED" = true ]; then
+    export MINIO_ENDPOINT_FROM_HOST="localhost:${PORT_MINIO}"
+  fi
   export POSTGRES_PASSWORD="$(jq_val '.secrets.postgresPassword')"
   export MINIO_ROOT_USER="$(jq_val '.secrets.minioUser')"
   export MINIO_ROOT_PASSWORD="$(jq_val '.secrets.minioPassword')"

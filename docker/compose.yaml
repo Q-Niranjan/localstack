@@ -127,6 +127,9 @@ services:
     profiles: [bundled-minio]
     image: ${MINIO_IMAGE}
     # Bitnami image: do not override command (exec "server" → exit 127).
+    ports:
+      - "${PORT_MINIO}:9000"
+      - "${PORT_MINIO_CONSOLE}:9001"
     volumes:
       - minio-data:/bitnami/minio/data
     environment:

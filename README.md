@@ -128,7 +128,9 @@ The IAM image (`iam-staff-portal-api`) and every API that validates its tokens m
 
 ## MinIO
 
-`base-docker.json` has `"minioBundled": false` and `"minioEndpoint": "host.docker.internal:9000"`, intended to use a MinIO already running on the host. Match `secrets.minioUser` / `minioPassword` to that server, and ensure buckets `documents`, `templates`, and `images` exist. Containers use `host.docker.internal:9000`; a service you run on the host uses `localhost:9000` (written into its `.env`). Set `"minioBundled": true` to start the stack's own MinIO container (Bitnami needs passwords at least 8 characters).
+Default: `"minioBundled": true` — the stack runs its own MinIO container (buckets `documents`, `templates`, `images` created at start). API is published on `ports.minio` (`9000`); host-local services use `localhost:9000`. `./run-stack.sh reset` removes the `minio-data` volume with everything else.
+
+To use a MinIO already on your machine instead, set `"minioBundled": false`, `"minioEndpoint": "host.docker.internal:9000"`, and match `secrets.minioUser` / `minioPassword` to that server. If a system MinIO holds port `9000`, stop it (`sudo systemctl stop minio`) or raise `ports.minio` in `base-docker.json` (e.g. `19000`).
 
 ## Images
 

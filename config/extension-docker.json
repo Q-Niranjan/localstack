@@ -21,9 +21,9 @@
         "dbSeed": "openg2p/openg2p-farmer-registry-db-seed:develop",
         "staffUi": "openg2p/openg2p-farmer-registry-staff-ui:develop"
       },
-      "dbSeedLoadSampleData": false,
+      "dbSeedLoadSampleData": true,
       "dbSeedLoadAwePolicies": true,
-      "dbSeedLoadImages": false
+      "dbSeedLoadImages": true
     }
     
   }

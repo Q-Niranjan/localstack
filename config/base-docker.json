@@ -1,6 +1,6 @@
 {
   "projectName": "openg2p-local",
-  "minioBundled": false,
+  "minioBundled": true,
   "minioEndpoint": "host.docker.internal:9000",
   "images": {
     "postgres": "postgres:16-alpine",
@@ -34,6 +34,8 @@
     "consentPartner": 18093,
     "staffUi": 3000,
     "edge": 3080,
+    "minio": 19000,
+    "minioConsole": 19001,
     "masterDataUi": 3010,
     "aweUi": 3011
   },
