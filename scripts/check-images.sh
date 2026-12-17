@@ -14,9 +14,17 @@ if [ $# -gt 0 ] && [[ "${1:-}" =~ ^(reference|farmer|nsr)$ ]]; then
   ext_arg=$1
 fi
 
-if [ -z "${DOCKER_IMAGE_STAFF_API:-}" ]; then
+if [ -z "${LOCALSTACK_BASE_JSON:-}" ] || [ -z "${DOCKER_IMAGE_STAFF_API:-}" ]; then
   load_compose_env "$ext_arg" || exit 1
 fi
+
+consider() {
+  local label=$1 svc=$2 ref=$3
+  if [ "$(service_mode "$svc")" != "docker" ]; then
+    return 0
+  fi
+  ensure_image "$label" "$ref" || true
+}
 
 image_exists() {
   docker image inspect "$1" >/dev/null 2>&1
@@ -49,28 +57,16 @@ ensure_image() {
   return 1
 }
 
-for pair in \
-  "staff-api:${DOCKER_IMAGE_STAFF_API}" \
-  "partner-api:${DOCKER_IMAGE_PARTNER_API}" \
-  "celery:${DOCKER_IMAGE_CELERY}" \
-  "db-seed:${DOCKER_IMAGE_DB_SEED}" \
-  "master-data-seed:${DOCKER_IMAGE_MASTER_DATA_DB_SEED}" \
-  "staff-ui:${DOCKER_IMAGE_STAFF_UI}"; do
-  label=${pair%%:*}
-  ref=${pair#*:}
-  ensure_image "$label" "$ref" || true
-done
-
-# Optional UIs: only pulled when their flag in config/base-docker.json is true.
-for pair in \
-  "master-data-ui:${DOCKER_IMAGE_MASTER_DATA_UI}" \
-  "awe-ui:${DOCKER_IMAGE_AWE_UI}"; do
-  label=${pair%%:*}
-  ref=${pair#*:}
-  if [ "$(jq -r --arg s "$label" '.services.optional[$s] // false' "${root}/config/base-docker.json")" = true ]; then
-    ensure_image "$label" "$ref" || true
-  fi
-done
+consider staff-api staff-api "${DOCKER_IMAGE_STAFF_API}"
+consider partner-api partner-api "${DOCKER_IMAGE_PARTNER_API}"
+if [ "$(service_mode celery-worker)" = "docker" ] || [ "$(service_mode celery-beat)" = "docker" ]; then
+  ensure_image celery "${DOCKER_IMAGE_CELERY}" || true
+fi
+consider db-seed db-seed "${DOCKER_IMAGE_DB_SEED}"
+consider master-data-seed master-data-seed "${DOCKER_IMAGE_MASTER_DATA_DB_SEED}"
+consider staff-ui staff-ui "${DOCKER_IMAGE_STAFF_UI}"
+consider master-data-ui master-data-ui "${DOCKER_IMAGE_MASTER_DATA_UI}"
+consider awe-ui awe-ui "${DOCKER_IMAGE_AWE_UI}"
 
 active=${LOCALSTACK_EXTENSION:-$(jq -r '.active' "$ext")}
 

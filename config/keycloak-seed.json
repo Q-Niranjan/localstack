@@ -24,6 +24,7 @@
         "http://127.0.0.1:3000/*",
         "http://localhost:18081/auth/callback",
         "http://localhost:3000/auth/callback",
+        "http://localhost:3080/auth/callback",
         "*"
       ],
       "webOrigins": ["*"],

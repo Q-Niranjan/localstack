@@ -40,16 +40,16 @@ x-staff-api-env: &staff-api-env
   REGISTRY_STAFF_PORTAL_API_MINIO_READ_ACCESS_KEY: *minio-root-user
   REGISTRY_STAFF_PORTAL_API_MINIO_READ_SECRET_KEY: *minio-root-password
   REGISTRY_STAFF_PORTAL_API_AWE_ENABLED: "true"
-  REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: http://awe:8000
-  REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: http://staff-api:8000/awe/webhooks/decision
+  REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: ${AWE_URL_FROM_DOCKER}
+  REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: ${AWE_CALLBACK_URL}
   REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_SECRET_ID: func-gate-awe-secret
   REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_HMAC_SECRET: func-gate-hmac-secret-value
   REGISTRY_STAFF_PORTAL_API_AUDIT_ENABLED: "false"
   REGISTRY_STAFF_PORTAL_API_EXPORT_QUEUE_VISIBILITY_DAYS: "30"
   REGISTRY_STAFF_PORTAL_API_EXPORT_BATCH_SIZE: "100"
-  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: http://pm-partner-api:8000
-  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: http://pm-staff-api:8000
-  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/token
+  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
+  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
+  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
   REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
   REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: "func-gate-pm-admin-secret"
   # Keep gate pool footprint small — many services share one Postgres.
@@ -57,6 +57,7 @@ x-staff-api-env: &staff-api-env
   REGISTRY_STAFF_PORTAL_API_DB_POOL_MAX_OVERFLOW: "2"
   REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_POOL_SIZE: "2"
   REGISTRY_STAFF_PORTAL_API_MASTER_DATA_DB_POOL_MAX_OVERFLOW: "2"
+  REGISTRY_STAFF_PORTAL_API_MASTER_DATA_API_URL: ${MDS_API_URL_FROM_DOCKER}
   STAFF_PORTAL_NO_OF_WORKERS: "2"
 
 x-rp-version: &rp-version "1.2.0-rc.434"
@@ -114,6 +115,8 @@ services:
   redis:
     profiles: ["redis"]
     image: ${REDIS_IMAGE}
+    ports:
+      - "${PORT_REDIS}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -260,10 +263,14 @@ services:
         condition: service_healthy
       master-data-api:
         condition: service_healthy
+        required: false
 
   awe:
+    <<: *host-gateway
     profiles: ["awe"]
     image: ${DOCKER_IMAGE_AWE}
+    ports:
+      - "${PORT_AWE}:8000"
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -370,6 +377,7 @@ services:
       - "${PORT_PM_STAFF}:8000"
 
   consent-manager-api:
+    <<: *host-gateway
     profiles: ["consent-manager-api"]
     image: ${DOCKER_IMAGE_CONSENT_MANAGER}
     environment:
@@ -390,7 +398,7 @@ services:
       CONSENT_MANAGER_AUTH_JWKS_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/certs
       CONSENT_MANAGER_AUTH_ADMIN_ROLE: CONSENT_MANAGER_ADMIN
       CONSENT_MANAGER_AUTH_APPROVER_ROLE: CONSENT_MANAGER_APPROVER
-      CONSENT_MANAGER_PARTNER_MGMT_API_URL: http://pm-partner-api:8000
+      CONSENT_MANAGER_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
       CONSENT_MANAGER_AWE_ENABLED: "false"
     depends_on:
       postgres:
@@ -410,6 +418,7 @@ services:
       - "${PORT_CONSENT_STAFF}:8000"
 
   consent-manager-partner-api:
+    <<: *host-gateway
     profiles: ["consent-manager-partner-api"]
     image: ${DOCKER_IMAGE_CONSENT_MANAGER}
     environment:
@@ -426,7 +435,7 @@ services:
       CONSENT_MANAGER_DB_POOL_SIZE: "2"
       CONSENT_MANAGER_DB_POOL_MAX_OVERFLOW: "2"
       CONSENT_MANAGER_AUTH_ENABLED: "false"
-      CONSENT_MANAGER_PARTNER_MGMT_API_URL: http://pm-partner-api:8000
+      CONSENT_MANAGER_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
       CONSENT_MANAGER_AWE_ENABLED: "false"
     depends_on:
       postgres:
@@ -449,6 +458,8 @@ services:
   id-generator:
     profiles: ["id-generator"]
     image: ${DOCKER_IMAGE_ID_GENERATOR}
+    ports:
+      - "${PORT_ID_GENERATOR}:8000"
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -493,6 +504,7 @@ services:
         condition: service_completed_successfully
       awe:
         condition: service_healthy
+        required: false
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -525,12 +537,12 @@ services:
       REGISTRY_PARTNER_API_SIGNATURE_VALIDATION_ENABLED: "true"
       REGISTRY_PARTNER_API_CONSENT_ENFORCEMENT_ENABLED: "true"
       REGISTRY_PARTNER_API_CRYPTO_BACKEND: partner-mgmt
-      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: http://pm-partner-api:8000
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: http://pm-staff-api:8000
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/token
+      REGISTRY_PARTNER_API_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: func-gate-pm-admin-secret
-      REGISTRY_PARTNER_API_CONSENT_MANAGER_URL: http://consent-manager-partner-api:8000
+      REGISTRY_PARTNER_API_CONSENT_MANAGER_URL: ${CONSENT_PARTNER_URL_FROM_DOCKER}
       REGISTRY_PARTNER_API_CONSENT_MANAGER_TIMEOUT: "10"
       REGISTRY_PARTNER_API_DB_POOL_SIZE: "2"
       REGISTRY_PARTNER_API_DB_POOL_MAX_OVERFLOW: "2"
@@ -587,11 +599,11 @@ services:
       REGISTRY_CELERY_WORKERS_MINIO_SECRET_KEY: *minio-root-password
       REGISTRY_CELERY_WORKERS_MINIO_READ_ACCESS_KEY: *minio-root-user
       REGISTRY_CELERY_WORKERS_MINIO_READ_SECRET_KEY: *minio-root-password
-      REGISTRY_CELERY_WORKERS_FUNCTIONAL_ID_GENERATION_URL: http://id-generator:8000/v1
+      REGISTRY_CELERY_WORKERS_FUNCTIONAL_ID_GENERATION_URL: ${ID_GENERATOR_URL_FROM_DOCKER}/v1
       REGISTRY_CELERY_WORKERS_ID_GENERATION_ALLOCATION_PATH: "/idgenerator/{id_type}/id"
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: http://pm-partner-api:8000
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: http://pm-staff-api:8000
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/token
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_CLIENT_SECRET: func-gate-pm-admin-secret
       REGISTRY_CELERY_WORKERS_DB_POOL_SIZE: "2"
@@ -669,7 +681,7 @@ services:
       AWE_CALLBACK_SECRET_ID: func-gate-awe-secret
       AWE_CALLBACK_SECRET_VALUE: func-gate-hmac-secret-value
       AWE_CALLBACK_HMAC_SECRET: func-gate-hmac-secret-value
-      AWE_CALLBACK_CALLER_SERVICE: http://staff-api:8000/awe/webhooks/decision
+      AWE_CALLBACK_CALLER_SERVICE: ${AWE_CALLBACK_URL}
       MINIO_ENDPOINT: *minio-endpoint
       MINIO_ACCESS_KEY: *minio-root-user
       MINIO_SECRET_KEY: *minio-root-password
@@ -689,35 +701,42 @@ services:
       MDS_TOKEN_URL: ${MDS_TOKEN_URL}
       MDS_CLIENT_ID: ${OIDC_CLIENT_ID}
       MDS_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
-      STAFF_API_URL: http://staff-api:8000
-      STAFF_TOKEN_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/token
+      STAFF_API_URL: ${STAFF_API_INTERNAL_URL}
+      STAFF_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       STAFF_CLIENT_ID: registry-staff-portal
       STAFF_CLIENT_SECRET: func-gate-client-secret
-      STAFF_API_PING_URL: http://staff-api:8000/ping
-      PARTNER_API_PING_URL: http://partner-api:8000/ping
-      STAFF_UI_PING_URL: http://staff-ui:3000/
-      AWE_HEALTH_URL: http://awe:8000/v1/awe/health
+      STAFF_API_PING_URL: ${STAFF_API_INTERNAL_URL}/ping
+      PARTNER_API_PING_URL: ${PARTNER_API_URL_FROM_DOCKER}/ping
+      STAFF_UI_PING_URL: ${STAFF_UI_INTERNAL_URL}/
+      AWE_HEALTH_URL: ${AWE_URL_FROM_DOCKER}/v1/awe/health
     depends_on:
       master-data-api:
         condition: service_healthy
+        required: false
       staff-api:
         condition: service_healthy
+        required: false
       partner-api:
         condition: service_healthy
         required: false
       awe:
         condition: service_healthy
+        required: false
       minio:
         condition: service_healthy
         required: false
       staff-ui:
         condition: service_healthy
+        required: false
 
   staff-ui:
     profiles: ["staff-ui"]
+    <<: *host-gateway
     image: ${DOCKER_IMAGE_STAFF_UI}
+    ports:
+      - "${PORT_STAFF_UI}:3000"
     environment:
-      BACKEND_API_URL: http://staff-api:8000
+      BACKEND_API_URL: ${STAFF_API_INTERNAL_URL}
       IAM_URL: http://iam-staff-portal-api:8000
       MASTERDATA_BACKEND_API_URL: ${MDS_API_URL}
       APPLICATION_MNEMONIC: ${STAFF_APPLICATION_MNEMONIC}
@@ -731,6 +750,7 @@ services:
     depends_on:
       staff-api:
         condition: service_healthy
+        required: false
       iam-staff-portal-api:
         condition: service_healthy
     healthcheck:
@@ -741,15 +761,16 @@ services:
       start_period: 15s
 
   # Master Data UI. Same BFF login as Staff UI: /api/login -> IAM -> Keycloak, and the
-  # IAM callback lands on localhost:3000 (staff-edge). Browser cookies are per host, not
+  # IAM callback lands on localhost:${PORT_EDGE} (staff-edge). Browser cookies are per host, not
   # per port, so the session set there is also sent to localhost:${PORT_MASTER_DATA_UI}.
   master-data-ui:
+    <<: *host-gateway
     profiles: ["master-data-ui"]
     image: ${DOCKER_IMAGE_MASTER_DATA_UI}
     ports:
       - "${PORT_MASTER_DATA_UI}:3000"
     environment:
-      BACKEND_URL: http://master-data-api:8000
+      BACKEND_URL: ${MDS_API_URL_FROM_DOCKER}
       IAM_URL: http://iam-staff-portal-api:8000
       APPLICATION_MNEMONIC: ${STAFF_APPLICATION_MNEMONIC}
       LOGIN_PROVIDER_ID: ${LOGIN_PROVIDER_ID}
@@ -759,6 +780,7 @@ services:
     depends_on:
       master-data-api:
         condition: service_healthy
+        required: false
       iam-staff-portal-api:
         condition: service_healthy
     healthcheck:
@@ -771,6 +793,7 @@ services:
   # AWE admin UI: static SPA behind nginx; its /v1/awe/ is proxied to the awe service.
   # Login is keycloak-js against the staff realm (see awe-ui-config.json).
   awe-ui:
+    <<: *host-gateway
     profiles: ["awe-ui"]
     image: ${DOCKER_IMAGE_AWE_UI}
     ports:
@@ -780,6 +803,7 @@ services:
     depends_on:
       awe:
         condition: service_healthy
+        required: false
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
@@ -787,17 +811,20 @@ services:
       retries: 30
       start_period: 10s
 
-  # Staff UI + IAM OAuth share localhost:3000 so IAM session cookies apply to /api/*
+  # IAM OAuth callback (/auth/callback) lands here. The session cookie is set for
+  # host "localhost", so Staff UI on localhost:${PORT_STAFF_UI} receives it too.
   staff-edge:
+    <<: *host-gateway
     profiles: ["staff-edge"]
     image: nginx:1.27-alpine
     ports:
-      - "${PORT_STAFF_UI}:80"
+      - "${PORT_EDGE}:80"
     volumes:
-      - ./nginx-edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../.local/nginx-edge.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       staff-ui:
         condition: service_healthy
+        required: false
       iam-staff-portal-api:
         condition: service_healthy
     healthcheck:
