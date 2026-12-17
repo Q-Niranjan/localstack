@@ -1,0 +1,30 @@
+{
+  "active": "farmer",
+  "profiles": {
+    "reference": {
+      "images": {
+        "staffApi": "openg2p/openg2p-registry-staff-api:develop",
+        "partnerApi": "openg2p/openg2p-registry-partner-api:develop",
+        "celery": "openg2p/openg2p-registry-celery:develop",
+        "dbSeed": "openg2p/openg2p-registry-db-seed:develop",
+        "staffUi": "openg2p/openg2p-registry-staff-ui:1.0.0"
+      },
+      "dbSeedLoadSampleData": false,
+      "dbSeedLoadAwePolicies": true,
+      "dbSeedLoadImages": false
+    },
+    "farmer": {
+      "images": {
+        "staffApi": "openg2p/openg2p-farmer-registry-staff-api:1.2.1",
+        "partnerApi": "openg2p/openg2p-farmer-registry-partner-api:develop",
+        "celery": "openg2p/openg2p-farmer-registry-celery:develop",
+        "dbSeed": "openg2p/openg2p-farmer-registry-db-seed:develop",
+        "staffUi": "openg2p/openg2p-farmer-registry-staff-ui:develop"
+      },
+      "dbSeedLoadSampleData": false,
+      "dbSeedLoadAwePolicies": true,
+      "dbSeedLoadImages": false
+    }
+    
+  }
+}

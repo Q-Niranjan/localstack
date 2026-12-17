@@ -1,0 +1,8 @@
+{
+  "countryPack": "XKM",
+  "packRoot": "/openg2p-data/packs",
+  "load": "geo,codelists,samples",
+  "domains": "agriculture",
+  "publishInitial": true,
+  "autoPublish": true
+}

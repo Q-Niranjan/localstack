@@ -1,0 +1,7 @@
+{
+  "keycloak": {
+    "url": "http://localhost:8080",
+    "realm": "staff",
+    "clientId": "awe-admin-portal"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "projectName": "openg2p-local",
+  "minioBundled": false,
+  "minioEndpoint": "host.docker.internal:9000",
+  "images": {
+    "postgres": "postgres:16-alpine",
+    "redis": "redis:7-alpine",
+    "minio": "openg2p/minio:2023.12.23-debian-11-r2",
+    "keycloak": "quay.io/keycloak/keycloak:24.0",
+    "iamStaffApi": "openg2p/iam-staff-portal-api:1.4.2",
+    "masterDataApi": "openg2p/master-data-api:0.0.0-develop.139",
+    "masterDataDbSeed": "openg2p/master-data-db-seed:0.0.0-develop.139",
+    "masterDataUi": "openg2p/master-data-ui:0.0.0-develop.139",
+    "awe": "openg2p/openg2p-awe:1.2.2",
+    "aweUi": "openg2p/openg2p-awe-ui:1.2.2",
+    "pmPartnerApi": "openg2p/partner-management-partner-api:1.0.3",
+    "pmStaffApi": "openg2p/partner-management-staff-portal-api:1.0.3",
+    "consentManager": "openg2p/consent-manager-api:1.0.2",
+    "idGenerator": "openg2p/openg2p-id-generator:1.1.2"
+  },
+  "ports": {
+    "postgres": 15432,
+    "keycloak": 8080,
+    "iam": 18081,
+    "masterData": 18094,
+    "staffApi": 18082,
+    "partnerApi": 18083,
+    "pmPartner": 18090,
+    "pmStaff": 18091,
+    "consentStaff": 18092,
+    "consentPartner": 18093,
+    "staffUi": 3000,
+    "masterDataUi": 3010,
+    "aweUi": 3011
+  },
+  "services": {
+    "_comment": "true = start the service, false = skip it (compose profile). 'required' = Staff UI cannot work without it, keep true. 'optional' = safe to switch off; dependents tolerate a missing service but features that use it will not work.",
+    "required": {
+      "postgres": true,
+      "redis": true,
+      "keycloak": true,
+      "iam-staff-portal-api": true,
+      "iam-seed": true,
+      "master-data-api": true,
+      "master-data-seed": true,
+      "awe": true,
+      "staff-api": true,
+      "staff-ui": true,
+      "staff-edge": true,
+      "db-seed": true
+    },
+    "optional": {
+      "master-data-ui": true,
+      "awe-ui": true,
+      "partner-api": false,
+      "celery-worker": true,
+      "celery-beat": true,
+      "id-generator": true,
+      "pm-partner-api": false,
+      "pm-staff-api": false,
+      "consent-manager-api": false,
+      "consent-manager-partner-api": false
+    }
+  },
+  "secrets": {
+    "postgresPassword": "admin",
+    "minioUser": "minioadmin",
+    "minioPassword": "minioadmin",
+    "keycloakAdmin": "admin",
+    "keycloakAdminPassword": "admin",
+    "oidcClientId": "registry-staff-portal",
+    "oidcClientSecret": "func-gate-client-secret",
+    "aweAdminClientSecret": "func-gate-awe-admin-secret",
+    "pmAdminClientSecret": "func-gate-pm-admin-secret",
+    "cmAdminClientSecret": "func-gate-cm-admin-secret",
+    "aweCallbackSecretId": "func-gate-awe-secret",
+    "aweCallbackHmacSecret": "func-gate-hmac-secret-value"
+  },
+  "urls": {
+    "keycloakInternal": "http://keycloak:8080",
+    "keycloakLocal": "http://localhost:8080",
+    "keycloakRealm": "staff",
+    "keycloakTokenInternal": "http://keycloak:8080/realms/staff/protocol/openid-connect/token",
+    "keycloakTokenLocal": "http://localhost:8080/realms/staff/protocol/openid-connect/token",
+    "masterDataApiInternal": "http://master-data-api:8000",
+    "masterDataApiLocal": "http://localhost:18094",
+    "iamOAuthCallback": "http://localhost:3000/auth/callback",
+    "staffUiApp": "http://localhost:3000",
+    "staffUiCookieDomain": ""
+  },
+  "staffPortal": {
+    "applicationMnemonic": "registry-staff-portal",
+    "loginProviderId": "1"
+  },
+  "database": {
+    "registryUser": "registry_user",
+    "registryName": "registry",
+    "masterDataUser": "master_data_user",
+    "masterDataName": "master_data",
+    "iamUser": "iam_service_user",
+    "iamName": "iam_service",
+    "aweUser": "awe_user",
+    "aweName": "awe",
+    "keycloakUser": "keycloak_user",
+    "keycloakName": "keycloak",
+    "pmUser": "partner_management_user",
+    "pmName": "partner_management",
+    "consentUser": "consent_manager_user",
+    "consentName": "consent_manager",
+    "idGenUser": "registry_idgenerator_user",
+    "idGenName": "registry_idgenerator"
+  }
+}

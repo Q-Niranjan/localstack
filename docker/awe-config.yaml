@@ -1,0 +1,25 @@
+# AWE runtime config for the local stack (mounted at /config/config.yaml, CONFIG_PATH).
+#
+# Copy of workspace/awe/config/default.yaml WITHOUT the `keycloak:` section.
+# Reason: values passed from this file win over environment variables, and the
+# image's default.yaml sets keycloak.base_url / issuer / jwks_url to "" — which
+# silently turns the AWE backend into dev mode (no token verification, no
+# Keycloak admin lookups). With the section omitted, the AWE__KEYCLOAK__* env
+# vars in compose.yaml (base URL, issuer, JWKS, resolver client + secret) apply.
+awe:
+  service_id: openg2p.awe
+  api_version: "1.0"
+  module: default
+
+  webhook:
+    timeout_seconds: 10
+    max_attempts: 6
+    backoff_seconds: [60, 300, 900, 3600, 21600]
+    poll_interval_seconds: 2
+    batch_size: 20
+
+  resolver:
+    http_timeout_seconds: 5
+
+  sla:
+    check_interval_seconds: 300
