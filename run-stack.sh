@@ -104,139 +104,168 @@ check_images() {
   return 1
 }
 
-print_table_row() {
-  printf '| %-5s | %-28s | %-6s | %-36s | %-42s | %-28s | %-10s |\n' \
-    "$1" "$2" "$3" "$4" "$5" "$6" "$7"
+service_on() {
+  local mode
+  mode="$(service_mode "$1")"
+  [ "$mode" = "docker" ] || [ "$mode" = "local" ]
 }
 
-print_table_sep() {
-  printf '|-%-5s-|-%-28s-|-%-6s-|-%-36s-|-%-42s-|-%-28s-|-%-10s-|\n' \
-    '-----' '----------------------------' '------' '------------------------------------' \
-    '------------------------------------------' '----------------------------' '----------'
-}
-
-dash() {
-  if [ -n "${1:-}" ]; then
-    printf '%s' "$1"
-  else
-    printf '%s' '-'
-  fi
+print_section() {
+  printf '\n'
+  printf '  %s\n' "$1"
+  printf '  ─────────────────────────────────────────────────────────────────────────\n'
 }
 
 print_stack_urls() {
   local kc_base="${KEYCLOAK_LOCAL_BASE:-http://localhost:8080}"
   local seed="${LOCALSTACK_ROOT}/config/keycloak-seed.json"
-  local staff_users staff_password n=0
-  local mode ui docs user password
+  local ext="${LOCALSTACK_EXTENSION:-?}"
+  local user password
 
-  staff_users="$(jq -r '[.users[] | select(.credentials) | .username] | join(", ")' "$seed")"
-  staff_password="$(jq -r '[.users[] | select(.credentials) | .credentials[0].value] | unique | join(", ")' "$seed")"
+  printf '\n'
+  printf '╭──────────────────────────────────────────────────────────────────────────╮\n'
+  printf '│                         OpenG2P LOCAL STACK                             │\n'
+  printf '│                   Extension: %-6s  |  READY ✓                         │\n' "$ext"
+  printf '╰──────────────────────────────────────────────────────────────────────────╯\n'
 
-  add_row() {
-    n=$((n + 1))
-    print_table_row "$n" "$1" "$2" "$(dash "$3")" "$(dash "$4")" "$(dash "$5")" "$(dash "$6")"
-  }
-
-  on_ui() {
-    mode="$1"
-    if [ "$mode" = "off" ]; then
-      printf '%s' ''
-    else
-      printf '%s' "$2"
-    fi
-  }
-
-  cat <<EOF
-
-════════════════════════════════════════════════════════════════════════
- OpenG2P local stack ready  ·  extension: ${LOCALSTACK_EXTENSION:-?}
-════════════════════════════════════════════════════════════════════════
-
-EOF
-  print_table_row "sl NO" "services" "mode" "ui" "docs" "user" "password"
-  print_table_sep
-
-  add_row postgres "$(service_mode postgres)" "localhost:${POSTGRES_HOST_PORT}" "" "postgres" "${POSTGRES_PASSWORD}"
-  add_row redis "$(service_mode redis)" "localhost:${PORT_REDIS}" "" "" ""
-  add_row keycloak "$(service_mode keycloak)" "${kc_base}/admin" "" "${KEYCLOAK_ADMIN}" "${KEYCLOAK_ADMIN_PASSWORD}"
-
+  print_section "INFRASTRUCTURE"
+  printf '  SERVICE       PORT       URL / ENDPOINT\n'
+  printf '  postgres      %-10s localhost:%s\n' "${POSTGRES_HOST_PORT}" "${POSTGRES_HOST_PORT}"
+  printf '  redis         %-10s localhost:%s\n' "${PORT_REDIS}" "${PORT_REDIS}"
+  printf '  keycloak      %-10s %s/admin\n' "${KEYCLOAK_HOST_PORT}" "$kc_base"
   if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
-    add_row minio docker "http://localhost:${PORT_MINIO_CONSOLE}" "" "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}"
+    printf '  minio         %-10s http://localhost:%s\n' "${PORT_MINIO_CONSOLE}" "${PORT_MINIO_CONSOLE}"
   else
-    add_row minio host "${MINIO_ENDPOINT:-see base-docker.json}" "" "" ""
+    printf '  minio         %-10s %s\n' "-" "${MINIO_ENDPOINT:-see base-docker.json}"
   fi
 
-  mode="$(service_mode iam-staff-portal-api)"
-  add_row iam-staff-portal-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_IAM}")" "$(on_ui "$mode" "http://localhost:${PORT_IAM}/docs")" "" ""
-
-  mode="$(service_mode iam-ui)"
-  add_row iam-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_IAM_UI}")" "" "$(on_ui "$mode" "admin")" "$(on_ui "$mode" "$staff_password")"
-
-  add_row iam-seed "$(service_mode iam-seed)" "" "" "" ""
-  add_row staff-edge "$(service_mode staff-edge)" "$(on_ui "$(service_mode staff-edge)" "http://localhost:${PORT_EDGE}")" "" "" ""
-
-  mode="$(service_mode master-data-api)"
-  add_row master-data-api "$mode" "$(on_ui "$mode" "${MDS_API_URL_LOCAL}")" "$(on_ui "$mode" "${MDS_API_URL_LOCAL}/docs")" "" ""
-
-  mode="$(service_mode master-data-ui)"
-  add_row master-data-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_MASTER_DATA_UI}")" "" "$(on_ui "$mode" "$staff_users")" "$(on_ui "$mode" "$staff_password")"
-
-  add_row master-data-seed "$(service_mode master-data-seed)" "" "" "" ""
-
-  mode="$(service_mode awe)"
-  add_row awe "$mode" "$(on_ui "$mode" "http://localhost:${PORT_AWE}")" "$(on_ui "$mode" "http://localhost:${PORT_AWE}/v1/awe/docs")" "" ""
-
-  mode="$(service_mode awe-ui)"
-  add_row awe-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_AWE_UI}")" "" "$(on_ui "$mode" "admin")" "$(on_ui "$mode" "$staff_password")"
-
-  mode="$(service_mode staff-api)"
-  add_row staff-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_STAFF_API}")" "$(on_ui "$mode" "http://localhost:${PORT_STAFF_API}/docs")" "" ""
-
-  mode="$(service_mode staff-ui)"
-  add_row staff-ui "$mode" "$(on_ui "$mode" "${STAFF_UI_APP_URL}")" "" "$(on_ui "$mode" "$staff_users")" "$(on_ui "$mode" "$staff_password")"
-
-  mode="$(service_mode partner-api)"
-  add_row partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PARTNER_API}")" "$(on_ui "$mode" "http://localhost:${PORT_PARTNER_API}/docs")" "" ""
-
-  add_row db-seed "$(service_mode db-seed)" "" "" "" ""
-  add_row celery-worker "$(service_mode celery-worker)" "" "" "" ""
-  add_row celery-beat "$(service_mode celery-beat)" "" "" "" ""
-
-  mode="$(service_mode id-generator)"
-  add_row id-generator "$mode" "$(on_ui "$mode" "http://localhost:${PORT_ID_GENERATOR}")" "$(on_ui "$mode" "http://localhost:${PORT_ID_GENERATOR}/docs")" "" ""
-
-  mode="$(service_mode pm-staff-api)"
-  add_row pm-staff-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PM_STAFF}")" "$(on_ui "$mode" "http://localhost:${PORT_PM_STAFF}/docs")" "" ""
-
-  mode="$(service_mode pm-partner-api)"
-  add_row pm-partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PM_PARTNER}")" "$(on_ui "$mode" "http://localhost:${PORT_PM_PARTNER}/docs")" "" ""
-
-  mode="$(service_mode consent-manager-api)"
-  add_row consent-manager-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_STAFF}")" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_STAFF}/docs")" "" ""
-
-  mode="$(service_mode consent-manager-partner-api)"
-  add_row consent-manager-partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_PARTNER}")" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_PARTNER}/docs")" "" ""
-
-  echo
-  if [ -n "${LOCAL_SERVICES:-}" ]; then
-    echo " Host processes               env: localstack/.local/<service>.env"
-    for s in $LOCAL_SERVICES; do
-      case "$s" in
-        db-seed|master-data-seed) printf '    %-28s ./run-stack.sh run %s\n' "$s" "$s" ;;
-        staff-api) printf '    %-28s migrate then listen :%s\n' "$s" "${PORT_STAFF_API}" ;;
-        staff-ui) printf '    %-28s npm run dev → %s\n' "$s" "${STAFF_UI_APP_URL}" ;;
-        iam-ui) printf '    %-28s npm run dev → %s\n' "$s" "${IAM_UI_APP_URL}" ;;
-        *) printf '    %-28s .local/%s.env\n' "$s" "$s" ;;
-      esac
-    done
-    echo
+  print_section "IAM & ACCESS MANAGEMENT"
+  printf '  SERVICE                  PORT       URL / API DOCS\n'
+  printf '  iam-staff-portal-api     %-10s http://localhost:%s/docs\n' "${PORT_IAM}" "${PORT_IAM}"
+  if service_on iam-ui; then
+    printf '  iam-ui                   %-10s http://localhost:%s\n' "${PORT_IAM_UI}" "${PORT_IAM_UI}"
   fi
-  cat <<EOF
- Hosts: 127.0.0.1 keycloak
- Commands: ./run-stack.sh status | logs [svc] | down | urls | run <seed>
+  printf '  staff-edge               %-10s http://localhost:%s\n' "${PORT_EDGE}" "${PORT_EDGE}"
 
-════════════════════════════════════════════════════════════════════════
-EOF
+  if service_on master-data-api || service_on master-data-ui; then
+    print_section "MASTER DATA MANAGEMENT"
+    printf '  SERVICE                  PORT       URL / API DOCS\n'
+    if service_on master-data-api; then
+      printf '  master-data-api          %-10s %s/docs\n' "${PORT_MASTER_DATA}" "${MDS_API_URL_LOCAL}"
+    fi
+    if service_on master-data-ui; then
+      printf '  master-data-ui           %-10s http://localhost:%s\n' "${PORT_MASTER_DATA_UI}" "${PORT_MASTER_DATA_UI}"
+    fi
+  fi
+
+  if service_on awe || service_on awe-ui; then
+    print_section "APPROVAL WORKFLOW ENGINE (AWE)"
+    printf '  SERVICE                  PORT       URL / API DOCS\n'
+    if service_on awe; then
+      printf '  awe                      %-10s http://localhost:%s/v1/awe/docs\n' "${PORT_AWE}" "${PORT_AWE}"
+    fi
+    if service_on awe-ui; then
+      printf '  awe-ui                   %-10s http://localhost:%s\n' "${PORT_AWE_UI}" "${PORT_AWE_UI}"
+    fi
+  fi
+
+  if service_on staff-api || service_on staff-ui || service_on partner-api; then
+    print_section "STAFF & PARTNER MANAGEMENT"
+    printf '  SERVICE                  PORT       URL / API DOCS\n'
+    if service_on staff-api; then
+      printf '  staff-api                %-10s http://localhost:%s/docs\n' "${PORT_STAFF_API}" "${PORT_STAFF_API}"
+    fi
+    if service_on staff-ui; then
+      printf '  staff-ui                 %-10s %s\n' "${PORT_STAFF_UI}" "${STAFF_UI_APP_URL}"
+    fi
+    if service_on partner-api; then
+      printf '  partner-api              %-10s http://localhost:%s/docs\n' "${PORT_PARTNER_API}" "${PORT_PARTNER_API}"
+    fi
+  fi
+
+  if service_on pm-staff-api || service_on pm-partner-api || service_on consent-manager-api || service_on consent-manager-partner-api || service_on id-generator; then
+    print_section "PROGRAM MANAGEMENT & CONSENT"
+    printf '  SERVICE                  PORT       URL / API DOCS\n'
+    if service_on pm-staff-api; then
+      printf '  pm-staff-api             %-10s http://localhost:%s/docs\n' "${PORT_PM_STAFF}" "${PORT_PM_STAFF}"
+    fi
+    if service_on pm-partner-api; then
+      printf '  pm-partner-api           %-10s http://localhost:%s/docs\n' "${PORT_PM_PARTNER}" "${PORT_PM_PARTNER}"
+    fi
+    if service_on consent-manager-api; then
+      printf '  consent-manager-api      %-10s http://localhost:%s/docs\n' "${PORT_CONSENT_STAFF}" "${PORT_CONSENT_STAFF}"
+    fi
+    if service_on consent-manager-partner-api; then
+      printf '  consent-manager-partner  %-10s http://localhost:%s/docs\n' "${PORT_CONSENT_PARTNER}" "${PORT_CONSENT_PARTNER}"
+    fi
+    if service_on id-generator; then
+      printf '  id-generator             %-10s http://localhost:%s/docs\n' "${PORT_ID_GENERATOR}" "${PORT_ID_GENERATOR}"
+    fi
+  fi
+
+  print_section "BACKGROUND WORKERS & SEED SERVICES"
+  printf '  SERVICE                  TYPE\n'
+  if service_on iam-seed; then
+    printf '  iam-seed                 SEED\n'
+  fi
+  if service_on master-data-seed; then
+    printf '  master-data-seed         SEED\n'
+  fi
+  if service_on db-seed; then
+    printf '  db-seed                  SEED\n'
+  fi
+  if service_on celery-worker; then
+    printf '  celery-worker            WORKER\n'
+  fi
+  if service_on celery-beat; then
+    printf '  celery-beat              SCHEDULER\n'
+  fi
+
+  print_section "DEFAULT CREDENTIALS"
+  printf '  SERVICE                  USER                         PASSWORD\n'
+  printf '  postgres                 %-28s %s\n' "postgres" "${POSTGRES_PASSWORD}"
+  printf '  keycloak                 %-28s %s\n' "${KEYCLOAK_ADMIN}" "${KEYCLOAK_ADMIN_PASSWORD}"
+  if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
+    printf '  minio                    %-28s %s\n' "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}"
+  fi
+  if service_on iam-ui; then
+    while IFS=$'\t' read -r user password; do
+      [ -n "$user" ] || continue
+      printf '  iam-ui                   %-28s %s\n' "$user" "$password"
+    done < <(jq -r '.users[] | select(.credentials and (.clientRoles["iam-staff-ui"] // [] | index("IAM_ADMIN"))) | [.username, .credentials[0].value] | @tsv' "$seed")
+  fi
+  if service_on master-data-ui; then
+    while IFS=$'\t' read -r user password; do
+      [ -n "$user" ] || continue
+      printf '  master-data-ui           %-28s %s\n' "$user" "$password"
+    done < <(jq -r '.users[] | select(.credentials) | [.username, .credentials[0].value] | @tsv' "$seed")
+  fi
+  if service_on awe-ui; then
+    while IFS=$'\t' read -r user password; do
+      [ -n "$user" ] || continue
+      printf '  awe-ui                   %-28s %s\n' "$user" "$password"
+    done < <(jq -r '.users[] | select(.credentials and (.clientRoles["awe-admin-portal"] // [] | index("AWE_ADMIN"))) | [.username, .credentials[0].value] | @tsv' "$seed")
+  fi
+  if service_on staff-ui; then
+    while IFS=$'\t' read -r user password; do
+      [ -n "$user" ] || continue
+      printf '  staff-ui                 %-28s %s\n' "$user" "$password"
+    done < <(jq -r '.users[] | select(.credentials) | [.username, .credentials[0].value] | @tsv' "$seed")
+  fi
+
+  print_section "HOSTS"
+  printf '  127.0.0.1  keycloak\n'
+
+  print_section "COMMANDS"
+  printf '  ./run-stack.sh status       Check service status\n'
+  printf '  ./run-stack.sh logs [svc]   View service logs\n'
+  printf '  ./run-stack.sh urls         Display service URLs\n'
+  printf '  ./run-stack.sh run <seed>   Run a seed service\n'
+  printf '  ./run-stack.sh down         Stop local stack\n'
+
+  printf '\n'
+  printf '╰──────────────────────────────────────────────────────────────────────────╯\n'
+  printf '\n'
 }
 
 cmd="${1:-help}"

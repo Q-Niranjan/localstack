@@ -94,7 +94,7 @@ Published Master Data versions are immutable. To change country pack, `./run-sta
 
 ## URLs
 
-`./run-stack.sh urls` prints a table: sl NO, services, mode, ui, docs, user, password.
+`./run-stack.sh urls` prints the grouped local stack summary: infrastructure, UIs, API docs, seeds, and default credentials.
 
 | UI | URL |
 |----|-----|
