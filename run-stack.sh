@@ -104,159 +104,121 @@ check_images() {
   return 1
 }
 
-print_field() {
-  [ -n "${2:-}" ] || return 0
-  printf '    %-12s %s\n' "$1" "$2"
+print_table_row() {
+  printf '| %-5s | %-28s | %-6s | %-36s | %-42s | %-28s | %-10s |\n' \
+    "$1" "$2" "$3" "$4" "$5" "$6" "$7"
 }
 
-print_service_block() {
-  local name="$1" mode="$2"
-  echo
-  echo " ${name}"
-  print_field "mode" "$mode"
+print_table_sep() {
+  printf '|-%-5s-|-%-28s-|-%-6s-|-%-36s-|-%-42s-|-%-28s-|-%-10s-|\n' \
+    '-----' '----------------------------' '------' '------------------------------------' \
+    '------------------------------------------' '----------------------------' '----------'
+}
+
+dash() {
+  if [ -n "${1:-}" ]; then
+    printf '%s' "$1"
+  else
+    printf '%s' '-'
+  fi
 }
 
 print_stack_urls() {
   local kc_base="${KEYCLOAK_LOCAL_BASE:-http://localhost:8080}"
-  local mode
+  local seed="${LOCALSTACK_ROOT}/config/keycloak-seed.json"
+  local staff_users staff_password n=0
+  local mode ui docs user password
+
+  staff_users="$(jq -r '[.users[] | select(.credentials) | .username] | join(", ")' "$seed")"
+  staff_password="$(jq -r '[.users[] | select(.credentials) | .credentials[0].value] | unique | join(", ")' "$seed")"
+
+  add_row() {
+    n=$((n + 1))
+    print_table_row "$n" "$1" "$2" "$(dash "$3")" "$(dash "$4")" "$(dash "$5")" "$(dash "$6")"
+  }
+
+  on_ui() {
+    mode="$1"
+    if [ "$mode" = "off" ]; then
+      printf '%s' ''
+    else
+      printf '%s' "$2"
+    fi
+  }
 
   cat <<EOF
 
 ════════════════════════════════════════════════════════════════════════
  OpenG2P local stack ready  ·  extension: ${LOCALSTACK_EXTENSION:-?}
 ════════════════════════════════════════════════════════════════════════
+
 EOF
+  print_table_row "sl NO" "services" "mode" "ui" "docs" "user" "password"
+  print_table_sep
 
-  print_service_block postgres "$(service_mode postgres)"
-  print_field "url" "localhost:${POSTGRES_HOST_PORT}"
-
-  print_service_block redis "$(service_mode redis)"
-  print_field "url" "localhost:${PORT_REDIS}"
-
-  print_service_block keycloak "$(service_mode keycloak)"
-  print_field "ui" "${kc_base}/admin"
+  add_row postgres "$(service_mode postgres)" "localhost:${POSTGRES_HOST_PORT}" "" "postgres" "${POSTGRES_PASSWORD}"
+  add_row redis "$(service_mode redis)" "localhost:${PORT_REDIS}" "" "" ""
+  add_row keycloak "$(service_mode keycloak)" "${kc_base}/admin" "" "${KEYCLOAK_ADMIN}" "${KEYCLOAK_ADMIN_PASSWORD}"
 
   if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
-    print_service_block minio docker
-    print_field "ui" "http://localhost:${PORT_MINIO_CONSOLE}"
-    print_field "url" "http://localhost:${PORT_MINIO}"
+    add_row minio docker "http://localhost:${PORT_MINIO_CONSOLE}" "" "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}"
   else
-    print_service_block minio host
-    print_field "url" "${MINIO_ENDPOINT:-see base-docker.json}"
+    add_row minio host "${MINIO_ENDPOINT:-see base-docker.json}" "" "" ""
   fi
 
   mode="$(service_mode iam-staff-portal-api)"
-  print_service_block iam-staff-portal-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_IAM}"
-    print_field "docs" "http://localhost:${PORT_IAM}/docs"
-  fi
+  add_row iam-staff-portal-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_IAM}")" "$(on_ui "$mode" "http://localhost:${PORT_IAM}/docs")" "" ""
 
   mode="$(service_mode iam-ui)"
-  print_service_block iam-ui "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "ui" "http://localhost:${PORT_IAM_UI}"
-  fi
+  add_row iam-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_IAM_UI}")" "" "$(on_ui "$mode" "admin")" "$(on_ui "$mode" "$staff_password")"
 
-  print_service_block iam-seed "$(service_mode iam-seed)"
-
-  mode="$(service_mode staff-edge)"
-  print_service_block staff-edge "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_EDGE}"
-  fi
+  add_row iam-seed "$(service_mode iam-seed)" "" "" "" ""
+  add_row staff-edge "$(service_mode staff-edge)" "$(on_ui "$(service_mode staff-edge)" "http://localhost:${PORT_EDGE}")" "" "" ""
 
   mode="$(service_mode master-data-api)"
-  print_service_block master-data-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "${MDS_API_URL_LOCAL}"
-    print_field "docs" "${MDS_API_URL_LOCAL}/docs"
-  fi
+  add_row master-data-api "$mode" "$(on_ui "$mode" "${MDS_API_URL_LOCAL}")" "$(on_ui "$mode" "${MDS_API_URL_LOCAL}/docs")" "" ""
 
   mode="$(service_mode master-data-ui)"
-  print_service_block master-data-ui "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "ui" "http://localhost:${PORT_MASTER_DATA_UI}"
-  fi
+  add_row master-data-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_MASTER_DATA_UI}")" "" "$(on_ui "$mode" "$staff_users")" "$(on_ui "$mode" "$staff_password")"
 
-  print_service_block master-data-seed "$(service_mode master-data-seed)"
+  add_row master-data-seed "$(service_mode master-data-seed)" "" "" "" ""
 
   mode="$(service_mode awe)"
-  print_service_block awe "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_AWE}"
-    print_field "docs" "http://localhost:${PORT_AWE}/v1/awe/docs"
-  fi
+  add_row awe "$mode" "$(on_ui "$mode" "http://localhost:${PORT_AWE}")" "$(on_ui "$mode" "http://localhost:${PORT_AWE}/v1/awe/docs")" "" ""
 
   mode="$(service_mode awe-ui)"
-  print_service_block awe-ui "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "ui" "http://localhost:${PORT_AWE_UI}"
-  fi
+  add_row awe-ui "$mode" "$(on_ui "$mode" "http://localhost:${PORT_AWE_UI}")" "" "$(on_ui "$mode" "admin")" "$(on_ui "$mode" "$staff_password")"
 
   mode="$(service_mode staff-api)"
-  print_service_block staff-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_STAFF_API}"
-    print_field "docs" "http://localhost:${PORT_STAFF_API}/docs"
-  fi
+  add_row staff-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_STAFF_API}")" "$(on_ui "$mode" "http://localhost:${PORT_STAFF_API}/docs")" "" ""
 
   mode="$(service_mode staff-ui)"
-  print_service_block staff-ui "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "ui" "${STAFF_UI_APP_URL}"
-  fi
+  add_row staff-ui "$mode" "$(on_ui "$mode" "${STAFF_UI_APP_URL}")" "" "$(on_ui "$mode" "$staff_users")" "$(on_ui "$mode" "$staff_password")"
 
   mode="$(service_mode partner-api)"
-  print_service_block partner-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_PARTNER_API}"
-    print_field "docs" "http://localhost:${PORT_PARTNER_API}/docs"
-  fi
+  add_row partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PARTNER_API}")" "$(on_ui "$mode" "http://localhost:${PORT_PARTNER_API}/docs")" "" ""
 
-  print_service_block db-seed "$(service_mode db-seed)"
-  print_service_block celery-worker "$(service_mode celery-worker)"
-  print_service_block celery-beat "$(service_mode celery-beat)"
+  add_row db-seed "$(service_mode db-seed)" "" "" "" ""
+  add_row celery-worker "$(service_mode celery-worker)" "" "" "" ""
+  add_row celery-beat "$(service_mode celery-beat)" "" "" "" ""
 
   mode="$(service_mode id-generator)"
-  print_service_block id-generator "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_ID_GENERATOR}"
-    print_field "docs" "http://localhost:${PORT_ID_GENERATOR}/docs"
-  fi
+  add_row id-generator "$mode" "$(on_ui "$mode" "http://localhost:${PORT_ID_GENERATOR}")" "$(on_ui "$mode" "http://localhost:${PORT_ID_GENERATOR}/docs")" "" ""
 
   mode="$(service_mode pm-staff-api)"
-  print_service_block pm-staff-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_PM_STAFF}"
-    print_field "docs" "http://localhost:${PORT_PM_STAFF}/docs"
-  fi
+  add_row pm-staff-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PM_STAFF}")" "$(on_ui "$mode" "http://localhost:${PORT_PM_STAFF}/docs")" "" ""
 
   mode="$(service_mode pm-partner-api)"
-  print_service_block pm-partner-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_PM_PARTNER}"
-    print_field "docs" "http://localhost:${PORT_PM_PARTNER}/docs"
-  fi
+  add_row pm-partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_PM_PARTNER}")" "$(on_ui "$mode" "http://localhost:${PORT_PM_PARTNER}/docs")" "" ""
 
   mode="$(service_mode consent-manager-api)"
-  print_service_block consent-manager-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_CONSENT_STAFF}"
-    print_field "docs" "http://localhost:${PORT_CONSENT_STAFF}/docs"
-  fi
+  add_row consent-manager-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_STAFF}")" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_STAFF}/docs")" "" ""
 
   mode="$(service_mode consent-manager-partner-api)"
-  print_service_block consent-manager-partner-api "$mode"
-  if [ "$mode" != "off" ]; then
-    print_field "url" "http://localhost:${PORT_CONSENT_PARTNER}"
-    print_field "docs" "http://localhost:${PORT_CONSENT_PARTNER}/docs"
-  fi
+  add_row consent-manager-partner-api "$mode" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_PARTNER}")" "$(on_ui "$mode" "http://localhost:${PORT_CONSENT_PARTNER}/docs")" "" ""
 
   echo
-  if [ -z "${LOCAL_SERVICES:-}" ]; then
-    echo " Host processes               (none)"
-  else
+  if [ -n "${LOCAL_SERVICES:-}" ]; then
     echo " Host processes               env: localstack/.local/<service>.env"
     for s in $LOCAL_SERVICES; do
       case "$s" in
@@ -267,9 +229,9 @@ EOF
         *) printf '    %-28s .local/%s.env\n' "$s" "$s" ;;
       esac
     done
+    echo
   fi
   cat <<EOF
-
  Hosts: 127.0.0.1 keycloak
  Commands: ./run-stack.sh status | logs [svc] | down | urls | run <seed>
 

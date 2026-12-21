@@ -94,7 +94,7 @@ Published Master Data versions are immutable. To change country pack, `./run-sta
 
 ## URLs
 
-`./run-stack.sh urls` prints each service with its mode, UI link, and docs link.
+`./run-stack.sh urls` prints a table: sl NO, services, mode, ui, docs, user, password.
 
 | UI | URL |
 |----|-----|
