@@ -1,5 +1,5 @@
 {
-  "countryPack": "XKM",
+  "countryPack": "ETH",
   "packRoot": "/openg2p-data/packs",
   "load": "geo,codelists,samples",
   "domains": "agriculture",
