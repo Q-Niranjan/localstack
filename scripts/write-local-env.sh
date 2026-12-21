@@ -166,6 +166,21 @@ MASTER_DATA_API_KEYCLOAK_CLIENT_ID=${OIDC_CLIENT_ID}
 EOF
 fi
 
+if is_local iam-ui; then
+  cat > "${local_dir}/iam-ui.env" <<EOF
+$(header)
+# Listen on ${PORT_IAM_UI}
+PORT=${PORT_IAM_UI}
+BACKEND_API_URL=${IAM_URL_FROM_HOST}
+REGISTRY_API_URL=${STAFF_API_URL_FROM_HOST}
+MASTERDATA_API_URL=${MDS_API_URL_FROM_HOST}
+LOGIN_PROVIDER_ID=${LOGIN_PROVIDER_ID}
+APPLICATION_MNEMONIC=iam-staff-ui
+COOKIE_DOMAIN=${STAFF_UI_COOKIE_DOMAIN}
+PAGE_SIZE=10
+EOF
+fi
+
 if is_local master-data-ui; then
   cat > "${local_dir}/master-data-ui.env" <<EOF
 $(header)
@@ -479,6 +494,7 @@ copy_checkout() {
 
 copy_checkout staff-api registry-platform/apis/openg2p-registry-staff-api
 copy_checkout staff-ui registry-platform/ui/staff-ui
+copy_checkout iam-ui iam-service/iam-staff-ui
 copy_checkout partner-api registry-platform/apis/openg2p-registry-partner-api
 copy_checkout celery-worker registry-platform/celery/openg2p-registry-celery-worker
 copy_checkout celery-beat registry-platform/celery/openg2p-registry-celery-beat

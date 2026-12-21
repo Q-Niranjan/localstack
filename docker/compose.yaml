@@ -42,8 +42,8 @@ x-staff-api-env: &staff-api-env
   REGISTRY_STAFF_PORTAL_API_AWE_ENABLED: "true"
   REGISTRY_STAFF_PORTAL_API_AWE_BASE_URL: ${AWE_URL_FROM_DOCKER}
   REGISTRY_STAFF_PORTAL_API_AWE_DEFAULT_CALLBACK_URL: ${AWE_CALLBACK_URL}
-  REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_SECRET_ID: func-gate-awe-secret
-  REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_HMAC_SECRET: func-gate-hmac-secret-value
+  REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_SECRET_ID: local-gate-awe-secret
+  REGISTRY_STAFF_PORTAL_API_AWE_CALLBACK_HMAC_SECRET: local-gate-hmac-secret-value
   REGISTRY_STAFF_PORTAL_API_AUDIT_ENABLED: "false"
   REGISTRY_STAFF_PORTAL_API_EXPORT_QUEUE_VISIBILITY_DAYS: "30"
   REGISTRY_STAFF_PORTAL_API_EXPORT_BATCH_SIZE: "100"
@@ -51,7 +51,7 @@ x-staff-api-env: &staff-api-env
   REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
   REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
   REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
-  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: "func-gate-pm-admin-secret"
+  REGISTRY_STAFF_PORTAL_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: "local-gate-pm-admin-secret"
   # Keep gate pool footprint small — many services share one Postgres.
   REGISTRY_STAFF_PORTAL_API_DB_POOL_SIZE: "2"
   REGISTRY_STAFF_PORTAL_API_DB_POOL_MAX_OVERFLOW: "2"
@@ -164,7 +164,12 @@ services:
       IAM_STAFF_CSRF_ENABLED: "false"
       # Omit cookie Domain. Browsers reject Domain=localhost, so the session never sticks.
       IAM_STAFF_AUTH_COOKIE_SECURE: "false"
-      LOGIN_PROVIDERS: '[{"id":"1","name":"Keycloak","type":"keycloak","clientId":"registry-staff-portal","clientSecret":"func-gate-client-secret","discoveryUrl":"http://keycloak:8080/realms/staff/.well-known/openid-configuration","authorizationEndpoint":"${KEYCLOAK_LOCAL_BASE}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/auth"}]'
+      LOGIN_PROVIDERS: '[{"id":"1","name":"Keycloak","type":"keycloak","clientId":"registry-staff-portal","clientSecret":"local-gate-client-secret","discoveryUrl":"http://keycloak:8080/realms/staff/.well-known/openid-configuration","authorizationEndpoint":"${KEYCLOAK_LOCAL_BASE}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/auth"}]'
+      IAM_STAFF_KEYCLOAK_CLIENT_ID: iam-staff-ui
+      IAM_STAFF_DATA_APPLICATION_URLS__IAM_STAFF_UI_APPLICATION_URL: ${IAM_UI_APP_URL}
+      IAM_STAFF_DATA_APPLICATION_URLS__KEYCLOAK_APPLICATION_URL: ${KEYCLOAK_LOCAL_BASE}
+      IAM_STAFF_DATA_APPLICATION_URLS__REGISTRY_APPLICATION_URL: ${STAFF_UI_APP_URL}
+      IAM_STAFF_DATA_APPLICATION_URLS__MINIO_APPLICATION_URL: http://localhost:${PORT_MINIO_CONSOLE}
     ports:
       - "${PORT_IAM}:8000"
     depends_on:
@@ -285,7 +290,7 @@ services:
       AWE__KEYCLOAK__REALM: staff
       # Backend uses the confidential resolver client; the UI's awe-admin-portal is public (PKCE).
       AWE__KEYCLOAK__ADMIN_CLIENT_ID: awe-admin-resolver
-      AWE__KEYCLOAK__ADMIN_CLIENT_SECRET: func-gate-awe-admin-secret
+      AWE__KEYCLOAK__ADMIN_CLIENT_SECRET: local-gate-awe-admin-secret
       AWE__KEYCLOAK__ISSUER: ${KEYCLOAK_LOCAL_BASE}/realms/${KEYCLOAK_REALM}
       AWE__KEYCLOAK__JWKS_URL: http://keycloak:8080/realms/staff/protocol/openid-connect/certs
       AWE__KEYCLOAK__AUDIENCE: ""
@@ -544,7 +549,7 @@ services:
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
-      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: func-gate-pm-admin-secret
+      REGISTRY_PARTNER_API_PARTNER_MGMT_ADMIN_CLIENT_SECRET: local-gate-pm-admin-secret
       REGISTRY_PARTNER_API_CONSENT_MANAGER_URL: ${CONSENT_PARTNER_URL_FROM_DOCKER}
       REGISTRY_PARTNER_API_CONSENT_MANAGER_TIMEOUT: "10"
       REGISTRY_PARTNER_API_DB_POOL_SIZE: "2"
@@ -608,7 +613,7 @@ services:
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_API_URL: ${PM_STAFF_URL_FROM_DOCKER}
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_CLIENT_ID: partner-management
-      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_CLIENT_SECRET: func-gate-pm-admin-secret
+      REGISTRY_CELERY_WORKERS_PARTNER_MGMT_ADMIN_CLIENT_SECRET: local-gate-pm-admin-secret
       REGISTRY_CELERY_WORKERS_DB_POOL_SIZE: "2"
       REGISTRY_CELERY_WORKERS_DB_POOL_MAX_OVERFLOW: "2"
       REGISTRY_CELERY_WORKERS_MASTER_DATA_DB_POOL_SIZE: "2"
@@ -681,9 +686,9 @@ services:
       AWE_PGUSER: awe_user
       AWE_PGPASSWORD: *pg-password
       AWE_DB_SEED_ENABLED: "true"
-      AWE_CALLBACK_SECRET_ID: func-gate-awe-secret
-      AWE_CALLBACK_SECRET_VALUE: func-gate-hmac-secret-value
-      AWE_CALLBACK_HMAC_SECRET: func-gate-hmac-secret-value
+      AWE_CALLBACK_SECRET_ID: local-gate-awe-secret
+      AWE_CALLBACK_SECRET_VALUE: local-gate-hmac-secret-value
+      AWE_CALLBACK_HMAC_SECRET: local-gate-hmac-secret-value
       AWE_CALLBACK_CALLER_SERVICE: ${AWE_CALLBACK_URL}
       MINIO_ENDPOINT: *minio-endpoint
       MINIO_ACCESS_KEY: *minio-root-user
@@ -707,7 +712,7 @@ services:
       STAFF_API_URL: ${STAFF_API_INTERNAL_URL}
       STAFF_TOKEN_URL: ${KEYCLOAK_TOKEN_URL_FROM_DOCKER}
       STAFF_CLIENT_ID: registry-staff-portal
-      STAFF_CLIENT_SECRET: func-gate-client-secret
+      STAFF_CLIENT_SECRET: local-gate-client-secret
       STAFF_API_PING_URL: ${STAFF_API_INTERNAL_URL}/ping
       PARTNER_API_PING_URL: ${PARTNER_API_URL_FROM_DOCKER}/ping
       STAFF_UI_PING_URL: ${STAFF_UI_INTERNAL_URL}/
@@ -754,6 +759,34 @@ services:
       staff-api:
         condition: service_healthy
         required: false
+      iam-staff-portal-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  # IAM staff UI. Same BFF login as Staff UI / Master Data UI: /api/login -> IAM ->
+  # Keycloak, callback on localhost:${PORT_EDGE}. Cookie is per host, so localhost:${PORT_IAM_UI}
+  # receives the session set on the edge.
+  iam-ui:
+    <<: *host-gateway
+    profiles: ["iam-ui"]
+    image: ${DOCKER_IMAGE_IAM_STAFF_UI}
+    ports:
+      - "${PORT_IAM_UI}:3000"
+    environment:
+      BACKEND_API_URL: ${IAM_URL_FROM_DOCKER}
+      REGISTRY_API_URL: ${STAFF_API_INTERNAL_URL}
+      MASTERDATA_API_URL: ${MDS_API_URL_FROM_DOCKER}
+      LOGIN_PROVIDER_ID: ${LOGIN_PROVIDER_ID}
+      APPLICATION_MNEMONIC: iam-staff-ui
+      COOKIE_DOMAIN: ${STAFF_UI_COOKIE_DOMAIN}
+      PAGE_SIZE: "10"
+      NODE_ENV: production
+    depends_on:
       iam-staff-portal-api:
         condition: service_healthy
     healthcheck:

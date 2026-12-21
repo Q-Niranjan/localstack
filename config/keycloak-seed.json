@@ -15,7 +15,7 @@
       "name": "Registry Staff Portal",
       "enabled": true,
       "publicClient": false,
-      "secret": "func-gate-client-secret",
+      "secret": "local-gate-client-secret",
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": true,
@@ -28,6 +28,7 @@
         "*"
       ],
       "webOrigins": ["*"],
+      "fullScopeAllowed": true,
       "protocol": "openid-connect",
       "defaultClientScopes": ["openid", "profile", "email", "roles"],
       "protocolMappers": [
@@ -43,6 +44,21 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "iam-staff-ui",
+      "name": "IAM Staff UI",
+      "description": "Keycloak client whose IAM_ADMIN role gates the IAM staff UI.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-gate-iam-ui-secret",
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "redirectUris": ["http://localhost:3012/*", "http://localhost:3080/auth/callback"],
+      "webOrigins": ["http://localhost:3012"],
+      "protocol": "openid-connect",
+      "defaultClientScopes": ["openid", "profile", "email", "roles"]
     },
     {
       "clientId": "awe-admin-portal",
@@ -65,7 +81,7 @@
       "description": "S2S client the AWE backend uses to resolve Keycloak role/group members.",
       "enabled": true,
       "publicClient": false,
-      "secret": "func-gate-awe-admin-secret",
+      "secret": "local-gate-awe-admin-secret",
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -76,7 +92,7 @@
       "name": "Partner Management Admin",
       "enabled": true,
       "publicClient": false,
-      "secret": "func-gate-pm-admin-secret",
+      "secret": "local-gate-pm-admin-secret",
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -88,7 +104,7 @@
       "name": "Consent Manager Admin",
       "enabled": true,
       "publicClient": false,
-      "secret": "func-gate-cm-admin-secret",
+      "secret": "local-gate-cm-admin-secret",
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
@@ -104,6 +120,9 @@
         { "name": "Registrar", "composite": false },
         { "name": "Verifier", "composite": false },
         { "name": "Approver", "composite": false }
+      ],
+      "iam-staff-ui": [
+        { "name": "IAM_ADMIN", "composite": false }
       ],
       "awe-admin-portal": [
         { "name": "AWE_ADMIN", "composite": false },
@@ -133,7 +152,7 @@
       "emailVerified": true,
       "firstName": "Admin",
       "lastName": "User",
-      "email": "admin@functional.invalid",
+      "email": "admin@email.com",
       "credentials": [
         { "type": "password", "value": "admin", "temporary": false }
       ],
@@ -142,35 +161,17 @@
           "Operations Administrator",
           "Technical Administrator"
         ],
+        "iam-staff-ui": ["IAM_ADMIN"],
         "awe-admin-portal": ["AWE_ADMIN"]
       }
     },
     {
-      "username": "func-ft-e2e",
+      "username": "elon.musk",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Functional",
-      "lastName": "Tester",
-      "email": "func-ft-e2e@functional.invalid",
-      "credentials": [
-        { "type": "password", "value": "admin", "temporary": false }
-      ],
-      "requiredActions": [],
-      "clientRoles": {
-        "registry-staff-portal": [
-          "Operations Administrator",
-          "Technical Administrator"
-        ],
-        "awe-admin-portal": ["AWE_ADMIN"]
-      }
-    },
-    {
-      "username": "alex.carter",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Alex",
-      "lastName": "Carter",
-      "email": "alex.carter@functional.invalid",
+      "firstName": "Elon",
+      "lastName": "Musk",
+      "email": "elon.musk@email.com",
       "credentials": [
         { "type": "password", "value": "admin", "temporary": false }
       ],
@@ -183,12 +184,12 @@
       }
     },
     {
-      "username": "nina.patel",
+      "username": "sam.altman",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Nina",
-      "lastName": "Patel",
-      "email": "nina.patel@functional.invalid",
+      "firstName": "Sam",
+      "lastName": "Altman",
+      "email": "sam.altman@email.com",
       "credentials": [
         { "type": "password", "value": "admin", "temporary": false }
       ],

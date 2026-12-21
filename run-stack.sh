@@ -87,6 +87,7 @@ check_images() {
   consider db-seed db-seed "${DOCKER_IMAGE_DB_SEED}"
   consider master-data-seed master-data-seed "${DOCKER_IMAGE_MASTER_DATA_DB_SEED}"
   consider staff-ui staff-ui "${DOCKER_IMAGE_STAFF_UI}"
+  consider iam-ui iam-ui "${DOCKER_IMAGE_IAM_STAFF_UI}"
   consider master-data-ui master-data-ui "${DOCKER_IMAGE_MASTER_DATA_UI}"
   consider awe-ui awe-ui "${DOCKER_IMAGE_AWE_UI}"
 
@@ -103,77 +104,174 @@ check_images() {
   return 1
 }
 
+print_field() {
+  [ -n "${2:-}" ] || return 0
+  printf '    %-12s %s\n' "$1" "$2"
+}
+
+print_service_block() {
+  local name="$1" mode="$2"
+  echo
+  echo " ${name}"
+  print_field "mode" "$mode"
+}
+
 print_stack_urls() {
-  local minio_note="host MinIO (${MINIO_ENDPOINT:-see base-docker.json})"
-  if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
-    minio_note="bundled MinIO (API http://localhost:${PORT_MINIO:-9000}, console :${PORT_MINIO_CONSOLE:-9001})"
-  fi
+  local kc_base="${KEYCLOAK_LOCAL_BASE:-http://localhost:8080}"
+  local mode
+
   cat <<EOF
 
 ════════════════════════════════════════════════════════════════════════
  OpenG2P local stack ready  ·  extension: ${LOCALSTACK_EXTENSION:-?}
 ════════════════════════════════════════════════════════════════════════
-
- UI & admin
-   Staff UI              ${STAFF_UI_APP_URL}
-   nginx (IAM callback)  http://localhost:${PORT_EDGE}
-   Master Data UI        http://localhost:${PORT_MASTER_DATA_UI}
-   AWE admin UI          http://localhost:${PORT_AWE_UI}
-   Keycloak admin        ${KEYCLOAK_LOCAL_BASE:-http://localhost:8080}/admin
-                         realm: ${KEYCLOAK_REALM}  ·  login: ${KEYCLOAK_ADMIN} / ${KEYCLOAK_ADMIN_PASSWORD}
-
- API docs (Swagger / OpenAPI)
-   Registry staff API    http://localhost:${PORT_STAFF_API}/docs
-   Registry partner API  http://localhost:${PORT_PARTNER_API}/docs
-   IAM staff API         http://localhost:${PORT_IAM}/docs
-   Master Data API       ${MDS_API_URL_LOCAL}/docs
-
- Health / ping
-   Registry staff        http://localhost:${PORT_STAFF_API}/ping
-   IAM                   http://localhost:${PORT_IAM}/ping
-   Master Data           ${MDS_API_URL_LOCAL}/ping
-   AWE                   http://localhost:${PORT_AWE:-18095}/v1/awe/health
-   ID generator          http://localhost:${PORT_ID_GENERATOR:-18096}/v1/idgenerator/health
-
- Data & object store
-   Postgres              localhost:${POSTGRES_HOST_PORT}  (postgres / ${POSTGRES_PASSWORD})
-   MinIO                 ${minio_note}
-
- Staff login (Keycloak seed, password admin)
-   admin, func-ft-e2e, alex.carter, nina.patel
-
- Hosts: 127.0.0.1 keycloak
-
- Commands: ./run-stack.sh status | logs [svc] | down | urls | run <seed>
-
 EOF
-  if [ -n "${LOCALSTACK_BASE_JSON:-}" ] && [ -f "$LOCALSTACK_BASE_JSON" ]; then
-    echo " Service mode    docker | local | off"
-    jq -r '
-      (.services.required + .services.optional) | to_entries[]
-      | (if .value == true or .value == "docker" then "docker"
-         elif .value == "local" then "local"
-         else "off" end) as $m
-      | [.key, $m] | @tsv
-    ' "$LOCALSTACK_BASE_JSON" | while IFS=$'\t' read -r name mode; do
-      printf '   %-32s %s\n' "$name" "$mode"
-    done
-    echo
-  fi
-  if [ -z "${LOCAL_SERVICES:-}" ]; then
-    echo " Host processes  (none)"
+
+  print_service_block postgres "$(service_mode postgres)"
+  print_field "url" "localhost:${POSTGRES_HOST_PORT}"
+
+  print_service_block redis "$(service_mode redis)"
+  print_field "url" "localhost:${PORT_REDIS}"
+
+  print_service_block keycloak "$(service_mode keycloak)"
+  print_field "ui" "${kc_base}/admin"
+
+  if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
+    print_service_block minio docker
+    print_field "ui" "http://localhost:${PORT_MINIO_CONSOLE}"
+    print_field "url" "http://localhost:${PORT_MINIO}"
   else
-    echo " Host processes  env: localstack/.local/<service>.env"
+    print_service_block minio host
+    print_field "url" "${MINIO_ENDPOINT:-see base-docker.json}"
+  fi
+
+  mode="$(service_mode iam-staff-portal-api)"
+  print_service_block iam-staff-portal-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_IAM}"
+    print_field "docs" "http://localhost:${PORT_IAM}/docs"
+  fi
+
+  mode="$(service_mode iam-ui)"
+  print_service_block iam-ui "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "ui" "http://localhost:${PORT_IAM_UI}"
+  fi
+
+  print_service_block iam-seed "$(service_mode iam-seed)"
+
+  mode="$(service_mode staff-edge)"
+  print_service_block staff-edge "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_EDGE}"
+  fi
+
+  mode="$(service_mode master-data-api)"
+  print_service_block master-data-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "${MDS_API_URL_LOCAL}"
+    print_field "docs" "${MDS_API_URL_LOCAL}/docs"
+  fi
+
+  mode="$(service_mode master-data-ui)"
+  print_service_block master-data-ui "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "ui" "http://localhost:${PORT_MASTER_DATA_UI}"
+  fi
+
+  print_service_block master-data-seed "$(service_mode master-data-seed)"
+
+  mode="$(service_mode awe)"
+  print_service_block awe "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_AWE}"
+    print_field "docs" "http://localhost:${PORT_AWE}/v1/awe/docs"
+  fi
+
+  mode="$(service_mode awe-ui)"
+  print_service_block awe-ui "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "ui" "http://localhost:${PORT_AWE_UI}"
+  fi
+
+  mode="$(service_mode staff-api)"
+  print_service_block staff-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_STAFF_API}"
+    print_field "docs" "http://localhost:${PORT_STAFF_API}/docs"
+  fi
+
+  mode="$(service_mode staff-ui)"
+  print_service_block staff-ui "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "ui" "${STAFF_UI_APP_URL}"
+  fi
+
+  mode="$(service_mode partner-api)"
+  print_service_block partner-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_PARTNER_API}"
+    print_field "docs" "http://localhost:${PORT_PARTNER_API}/docs"
+  fi
+
+  print_service_block db-seed "$(service_mode db-seed)"
+  print_service_block celery-worker "$(service_mode celery-worker)"
+  print_service_block celery-beat "$(service_mode celery-beat)"
+
+  mode="$(service_mode id-generator)"
+  print_service_block id-generator "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_ID_GENERATOR}"
+    print_field "docs" "http://localhost:${PORT_ID_GENERATOR}/docs"
+  fi
+
+  mode="$(service_mode pm-staff-api)"
+  print_service_block pm-staff-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_PM_STAFF}"
+    print_field "docs" "http://localhost:${PORT_PM_STAFF}/docs"
+  fi
+
+  mode="$(service_mode pm-partner-api)"
+  print_service_block pm-partner-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_PM_PARTNER}"
+    print_field "docs" "http://localhost:${PORT_PM_PARTNER}/docs"
+  fi
+
+  mode="$(service_mode consent-manager-api)"
+  print_service_block consent-manager-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_CONSENT_STAFF}"
+    print_field "docs" "http://localhost:${PORT_CONSENT_STAFF}/docs"
+  fi
+
+  mode="$(service_mode consent-manager-partner-api)"
+  print_service_block consent-manager-partner-api "$mode"
+  if [ "$mode" != "off" ]; then
+    print_field "url" "http://localhost:${PORT_CONSENT_PARTNER}"
+    print_field "docs" "http://localhost:${PORT_CONSENT_PARTNER}/docs"
+  fi
+
+  echo
+  if [ -z "${LOCAL_SERVICES:-}" ]; then
+    echo " Host processes               (none)"
+  else
+    echo " Host processes               env: localstack/.local/<service>.env"
     for s in $LOCAL_SERVICES; do
       case "$s" in
-        db-seed|master-data-seed) printf '   %-32s ./run-stack.sh run %s\n' "$s" "$s" ;;
-        staff-api) printf '   %-32s migrate then listen :%s\n' "$s" "${PORT_STAFF_API}" ;;
-        staff-ui) printf '   %-32s npm run dev → %s\n' "$s" "${STAFF_UI_APP_URL}" ;;
-        *) printf '   %-32s .local/%s.env\n' "$s" "$s" ;;
+        db-seed|master-data-seed) printf '    %-28s ./run-stack.sh run %s\n' "$s" "$s" ;;
+        staff-api) printf '    %-28s migrate then listen :%s\n' "$s" "${PORT_STAFF_API}" ;;
+        staff-ui) printf '    %-28s npm run dev → %s\n' "$s" "${STAFF_UI_APP_URL}" ;;
+        iam-ui) printf '    %-28s npm run dev → %s\n' "$s" "${IAM_UI_APP_URL}" ;;
+        *) printf '    %-28s .local/%s.env\n' "$s" "$s" ;;
       esac
     done
   fi
   cat <<EOF
+
+ Hosts: 127.0.0.1 keycloak
+ Commands: ./run-stack.sh status | logs [svc] | down | urls | run <seed>
 
 ════════════════════════════════════════════════════════════════════════
 EOF

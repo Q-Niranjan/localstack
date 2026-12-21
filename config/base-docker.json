@@ -8,6 +8,7 @@
     "minio": "openg2p/minio:2023.12.23-debian-11-r2",
     "keycloak": "quay.io/keycloak/keycloak:24.0",
     "iamStaffApi": "openg2p/iam-staff-portal-api:1.4.2",
+    "iamStaffUi": "openg2p/iam-staff-ui:1.4.2",
     "masterDataApi": "openg2p/master-data-api:0.0.0-develop.139",
     "masterDataDbSeed": "openg2p/master-data-db-seed:0.0.0-develop.139",
     "masterDataUi": "openg2p/master-data-ui:0.0.0-develop.139",
@@ -37,7 +38,8 @@
     "minio": 19000,
     "minioConsole": 19001,
     "masterDataUi": 3010,
-    "aweUi": 3011
+    "aweUi": 3011,
+    "iamUi": 3012
   },
   "services": {
     "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it in a terminal on the host, false = off. staff-edge is the only nginx (ports.edge) and receives the IAM login callback; Staff UI runs on ports.staffUi.",
@@ -50,22 +52,23 @@
       "staff-edge": true
     },
     "optional": {
+      "iam-ui": "docker",
       "master-data-api": "docker",
       "master-data-seed": "docker",
       "master-data-ui": "docker",
       "awe": "docker",
       "awe-ui": "docker",
-      "staff-api": "local",
-      "db-seed": "local",
-      "staff-ui": "local",
-      "partner-api": false,
+      "staff-api": "docker",
+      "db-seed": "docker",
+      "staff-ui": "docker",
+      "partner-api": "docker",
       "celery-worker": "docker",
       "celery-beat": "docker",
       "id-generator": "docker",
-      "pm-partner-api": false,
-      "pm-staff-api": false,
-      "consent-manager-api": false,
-      "consent-manager-partner-api": false
+      "pm-partner-api": "docker",
+      "pm-staff-api": "docker",
+      "consent-manager-api": "docker",
+      "consent-manager-partner-api": "docker"
     }
   },
   "secrets": {
@@ -75,12 +78,12 @@
     "keycloakAdmin": "admin",
     "keycloakAdminPassword": "admin",
     "oidcClientId": "registry-staff-portal",
-    "oidcClientSecret": "func-gate-client-secret",
-    "aweAdminClientSecret": "func-gate-awe-admin-secret",
-    "pmAdminClientSecret": "func-gate-pm-admin-secret",
-    "cmAdminClientSecret": "func-gate-cm-admin-secret",
-    "aweCallbackSecretId": "func-gate-awe-secret",
-    "aweCallbackHmacSecret": "func-gate-hmac-secret-value"
+    "oidcClientSecret": "local-gate-client-secret",
+    "aweAdminClientSecret": "local-gate-awe-admin-secret",
+    "pmAdminClientSecret": "local-gate-pm-admin-secret",
+    "cmAdminClientSecret": "local-gate-cm-admin-secret",
+    "aweCallbackSecretId": "local-gate-awe-secret",
+    "aweCallbackHmacSecret": "local-gate-hmac-secret-value"
   },
   "urls": {
     "keycloakInternal": "http://keycloak:8080",

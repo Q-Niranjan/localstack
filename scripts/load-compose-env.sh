@@ -135,6 +135,7 @@ load_compose_env() {
 
   export KEYCLOAK_IMAGE="$(jq_val '.images.keycloak')"
   export DOCKER_IMAGE_IAM_STAFF_API="$(jq_val '.images.iamStaffApi')"
+  export DOCKER_IMAGE_IAM_STAFF_UI="$(jq_val '.images.iamStaffUi')"
   export DOCKER_IMAGE_MASTER_DATA_API="$(jq_val '.images.masterDataApi')"
   export DOCKER_IMAGE_MASTER_DATA_DB_SEED="$(jq_val '.images.masterDataDbSeed')"
   local mds_seed="${root}/config/master-data-seed.json"
@@ -148,6 +149,7 @@ load_compose_env() {
   export DOCKER_IMAGE_AWE_UI="$(jq_val '.images.aweUi')"
   export PORT_MASTER_DATA_UI="$(jq_val '.ports.masterDataUi')"
   export PORT_AWE_UI="$(jq_val '.ports.aweUi')"
+  export PORT_IAM_UI="$(jq_val '.ports.iamUi')"
   export DOCKER_IMAGE_AWE="$(jq_val '.images.awe')"
   export DOCKER_IMAGE_PM_PARTNER_API="$(jq_val '.images.pmPartnerApi')"
   export DOCKER_IMAGE_PM_STAFF_API="$(jq_val '.images.pmStaffApi')"
@@ -195,6 +197,7 @@ load_compose_env() {
   export LOGIN_PROVIDER_ID="$(jq_val '.staffPortal.loginProviderId')"
   export STAFF_UI_APP_URL="$(jq_val '.urls.staffUiApp')"
   export STAFF_UI_COOKIE_DOMAIN="$(jq_val '.urls.staffUiCookieDomain')"
+  export IAM_UI_APP_URL="http://localhost:${PORT_IAM_UI}"
 
   export PG_HOST_FROM_DOCKER=postgres
   export PG_PORT_FROM_DOCKER=5432

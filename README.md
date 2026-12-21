@@ -6,7 +6,7 @@ Edit `config/*.json`, then run `./run-stack.sh`.
 config/base-docker.json         # images, ports, secrets, docker | local | false
 config/extension-docker.json    # registry profile: farmer | reference
 config/master-data-seed.json    # country pack for Master Data
-config/iam-seed.json            # IAM roles and users
+config/iam-seed.json            # IAM roles and permissions
 config/keycloak-seed.json       # Keycloak realm, clients, users
 ```
 
@@ -24,9 +24,7 @@ Current defaults:
 
 | Service | Mode |
 |---------|------|
-| `staff-api`, `db-seed`, `staff-ui` | **`local`** |
-| `master-data-api`, `master-data-seed`, `master-data-ui`, `awe`, `awe-ui`, `celery-worker`, `celery-beat`, `id-generator` | **`docker`** |
-| `partner-api`, `pm-partner-api`, `pm-staff-api`, `consent-manager-api`, `consent-manager-partner-api` | **`false`** |
+| all `services.optional` entries | **`docker`** |
 
 `services.required` (`postgres`, `redis`, `keycloak`, `iam-staff-portal-api`, `iam-seed`, `staff-edge`) always run in Docker.
 
@@ -44,7 +42,7 @@ echo '127.0.0.1 keycloak' | sudo tee -a /etc/hosts
 ./run-stack.sh reset              # down + delete volumes
 ```
 
-Default local processes: **staff-api**, **db-seed**, **staff-ui**. Browse `http://localhost:3000`.
+Default: every optional service runs in Docker.
 
 ## Local staff-api and staff-ui
 
@@ -96,20 +94,22 @@ Published Master Data versions are immutable. To change country pack, `./run-sta
 
 ## URLs
 
-| What | URL |
-|------|-----|
+`./run-stack.sh urls` prints each service with its mode, UI link, and docs link.
+
+| UI | URL |
+|----|-----|
 | Staff UI | http://localhost:3000 |
 | Login callback (nginx) | http://localhost:3080 |
+| IAM UI | http://localhost:3012 |
 | Master Data UI | http://localhost:3010 |
 | AWE admin UI | http://localhost:3011 |
 | Keycloak | http://localhost:8080 |
-| staff-api | http://localhost:18082 |
-| Master Data API | http://localhost:18094 |
 
 Use `localhost`, not `127.0.0.1`, so the login cookie is shared.
 
 ## Notes
 
 - IAM image `1.4.2` needs matching `iam-core` `1.4.2` in local staff-api.
+- Keycloak seed creates staff users `admin`, `elon.musk`, and `sam.altman`. After a Keycloak seed change, `./run-stack.sh reset` then `up` so the realm re-imports.
 - MinIO API is on `ports.minio` (`19000`).
 - `awe` and `awe-ui` must both be `docker` or both `local`.
