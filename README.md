@@ -10,6 +10,28 @@ config/iam-seed.json            # IAM roles and users
 config/keycloak-seed.json       # Keycloak realm, clients, users
 ```
 
+## Service modes (`config/base-docker.json`)
+
+Set each name under `services.optional` to one of these values:
+
+| Value | Meaning |
+|-------|---------|
+| **`docker`** | `./run-stack.sh up` starts the container. |
+| **`local`** | No container. `up` writes `.local/<name>.env`. You start the process on the host. |
+| **`false`** | Service is off. |
+
+Current defaults:
+
+| Service | Mode |
+|---------|------|
+| `staff-api`, `db-seed`, `staff-ui` | **`local`** |
+| `master-data-api`, `master-data-seed`, `master-data-ui`, `awe`, `awe-ui`, `celery-worker`, `celery-beat`, `id-generator` | **`docker`** |
+| `partner-api`, `pm-partner-api`, `pm-staff-api`, `consent-manager-api`, `consent-manager-partner-api` | **`false`** |
+
+`services.required` (`postgres`, `redis`, `keycloak`, `iam-staff-portal-api`, `iam-seed`, `staff-edge`) always run in Docker.
+
+After changing a mode, run `./run-stack.sh up` again.
+
 ## Start
 
 ```bash
