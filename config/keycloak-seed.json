@@ -200,6 +200,42 @@
           "Technical Administrator"
         ]
       }
+    },
+    {
+      "username": "alex.carter",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alex",
+      "lastName": "Carter",
+      "email": "alex.carter@email.com",
+      "credentials": [
+        { "type": "password", "value": "admin", "temporary": false }
+      ],
+      "requiredActions": [],
+      "clientRoles": {
+        "registry-staff-portal": [
+          "Operations Administrator",
+          "Technical Administrator"
+        ]
+      }
+    },
+    {
+      "username": "nina.patel",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nina",
+      "lastName": "Patel",
+      "email": "nina.patel@email.com",
+      "credentials": [
+        { "type": "password", "value": "admin", "temporary": false }
+      ],
+      "requiredActions": [],
+      "clientRoles": {
+        "registry-staff-portal": [
+          "Operations Administrator",
+          "Technical Administrator"
+        ]
+      }
     }
   ]
 }

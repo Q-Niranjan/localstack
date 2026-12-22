@@ -110,6 +110,6 @@ Use `localhost`, not `127.0.0.1`, so the login cookie is shared.
 ## Notes
 
 - IAM image `1.4.2` needs matching `iam-core` `1.4.2` in local staff-api.
-- Keycloak seed creates staff users `admin`, `elon.musk`, and `sam.altman`. After a Keycloak seed change, `./run-stack.sh reset` then `up` so the realm re-imports.
+- Keycloak seed creates staff users `admin`, `elon.musk`, `sam.altman`, `alex.carter`, and `nina.patel`. After a Keycloak seed change, `./run-stack.sh reset` then `up` so the realm re-imports.
 - MinIO API is on `ports.minio` (`19000`).
 - `awe` and `awe-ui` must both be `docker` or both `local`.
