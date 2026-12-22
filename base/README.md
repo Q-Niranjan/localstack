@@ -5,10 +5,18 @@ Shared Postgres, Redis, and helper scripts for `registry`, `pbms`, and `bridge-s
 ```
 config/config.json                 shared ports, images, Redis DB indexes
 docker-compose/compose.yaml        shared Postgres and Redis
-scripts/                           start, stop, reset, and shared helpers
+scripts/                           shared helpers
+run-stack.sh                       start, stop, or reset shared infra
 ```
 
 Base starts Postgres and Redis only. Each product creates its own databases if they are missing.
+
+```bash
+./run-stack.sh up
+./run-stack.sh status
+./run-stack.sh down
+./run-stack.sh reset
+```
 
 Any product stack can start first:
 
@@ -24,7 +32,7 @@ Each product `up` starts this base if needed, creates that product's databases, 
 |------|------|
 | `docker-compose/compose.yaml` | shared Postgres and Redis |
 | `config/config.json` | shared ports, images, Redis DB indexes |
-| `scripts/run-base.sh` | start, stop, or reset shared infra (`down` stops containers; `reset` removes them and the volume) |
+| `run-stack.sh` | start, stop, or reset shared infra (`down` stops containers; `reset` removes them and the volume) |
 | `scripts/lib.sh` | service modes, image pull, Postgres/Redis helpers |
 | `scripts/wait-http.sh` | wait until an HTTP URL returns 200 |
 | `scripts/check-ports.sh` | fail if host ports overlap another stack |
@@ -36,7 +44,7 @@ Each product `up` starts this base if needed, creates that product's databases, 
 | Bridge | `2` |
 | example bank | `3` |
 
-`./scripts/run-base.sh down` stops Postgres and Redis and leaves the containers and volume. `./scripts/run-base.sh reset` removes those containers and deletes the shared Postgres volume. Product `reset` drops only that product's databases.
+`./run-stack.sh down` stops Postgres and Redis and leaves the containers and volume. `./run-stack.sh reset` removes those containers and deletes the shared Postgres volume. Product `reset` drops only that product's databases.
 
 To stop and remove every localstack container and volume:
 

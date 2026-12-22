@@ -166,29 +166,25 @@ print_stack_urls() {
   if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
     printf '  minio                    %-28s %s\n' "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}"
   fi
+  print_one_ui_cred() {
+    local service=$1 filter=$2
+    local user password
+    user="$(jq -r "$filter | .username" "$seed" | awk 'NF { print; exit }')"
+    password="$(jq -r "$filter | .credentials[0].value" "$seed" | awk 'NF { print; exit }')"
+    [ -n "$user" ] && [ -n "$password" ] || return 0
+    printf '  %-24s %-28s %s\n' "$service" "$user" "$password"
+  }
   if service_on iam-ui; then
-    while IFS=$'\t' read -r user password; do
-      [ -n "$user" ] || continue
-      printf '  iam-ui                   %-28s %s\n' "$user" "$password"
-    done < <(jq -r '.users[] | select(.credentials and (.clientRoles["iam-staff-ui"] // [] | index("IAM_ADMIN"))) | [.username, .credentials[0].value] | @tsv' "$seed")
+    print_one_ui_cred iam-ui '.users[] | select(.credentials and (.clientRoles["iam-staff-ui"] // [] | index("IAM_ADMIN")))'
   fi
   if service_on master-data-ui; then
-    while IFS=$'\t' read -r user password; do
-      [ -n "$user" ] || continue
-      printf '  master-data-ui           %-28s %s\n' "$user" "$password"
-    done < <(jq -r '.users[] | select(.credentials) | [.username, .credentials[0].value] | @tsv' "$seed")
+    print_one_ui_cred master-data-ui '.users[] | select(.credentials)'
   fi
   if service_on awe-ui; then
-    while IFS=$'\t' read -r user password; do
-      [ -n "$user" ] || continue
-      printf '  awe-ui                   %-28s %s\n' "$user" "$password"
-    done < <(jq -r '.users[] | select(.credentials and (.clientRoles["awe-admin-portal"] // [] | index("AWE_ADMIN"))) | [.username, .credentials[0].value] | @tsv' "$seed")
+    print_one_ui_cred awe-ui '.users[] | select(.credentials and (.clientRoles["awe-admin-portal"] // [] | index("AWE_ADMIN")))'
   fi
   if service_on staff-ui; then
-    while IFS=$'\t' read -r user password; do
-      [ -n "$user" ] || continue
-      printf '  staff-ui                 %-28s %s\n' "$user" "$password"
-    done < <(jq -r '.users[] | select(.credentials) | [.username, .credentials[0].value] | @tsv' "$seed")
+    print_one_ui_cred staff-ui '.users[] | select(.credentials)'
   fi
 
   print_section "HOSTS"

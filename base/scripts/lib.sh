@@ -128,11 +128,11 @@ base_compose() {
 
 base_psql() {
   base_compose exec -T -e PGPASSWORD="${POSTGRES_PASSWORD}" postgres \
-    psql -U postgres "$@"
+    psql -q -U postgres "$@"
 }
 
 ensure_base() {
-  bash "${LOCALSTACK_BASE}/scripts/run-base.sh" up
+  bash "${LOCALSTACK_BASE}/run-stack.sh" up
 }
 
 base_psql_admin() {

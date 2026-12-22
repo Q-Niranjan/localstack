@@ -14,9 +14,10 @@ clean.sh                      stop and remove every localstack container and vol
 
 `base` starts Postgres and Redis only. Each product `up` starts base if needed, creates that product's databases if missing, then starts its own services.
 
-Any product can start first:
+Any stack can start first:
 
 ```bash
+cd base && ./run-stack.sh up
 cd registry && ./run-stack.sh up
 cd pbms && ./run-stack.sh up
 cd bridge-spar-examplebank && ./run-stack.sh up
