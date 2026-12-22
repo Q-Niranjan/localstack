@@ -1,24 +1,8 @@
 # shellcheck shell=bash
 # Load config/base-docker.json into the environment for docker compose.
 
-service_mode() {
-  local name="$1"
-  local base="${LOCALSTACK_BASE_JSON:?}"
-  local raw
-  raw="$(jq -r --arg n "$name" '
-    if (.services.required | has($n)) then .services.required[$n]
-    elif (.services.optional | has($n)) then .services.optional[$n]
-    else "missing" end
-    | if type == "boolean" then (if . then "docker" else "off" end) else tostring end
-  ' "$base")"
-  case "$raw" in
-    docker|local|off) printf '%s' "$raw" ;;
-    *)
-      echo "[pbms] service ${name}: expected docker, local, or false (got ${raw})" >&2
-      return 1
-      ;;
-  esac
-}
+# shellcheck source=../../base/scripts/lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../base/scripts" && pwd)/lib.sh"
 
 load_compose_env() {
   local root
@@ -48,18 +32,14 @@ load_compose_env() {
   fi
 
   export COMPOSE_PROJECT_NAME="$(jq_val '.projectName')"
-  export POSTGRES_IMAGE="$(jq_val '.images.postgres')"
-  export REDIS_IMAGE="$(jq_val '.images.redis')"
+  load_base_env
   export DOCKER_IMAGE_ODOO="$(jq_val '.images.odoo')"
   export DOCKER_IMAGE_STAFF_API="$(jq_val '.images.staffApi')"
   export DOCKER_IMAGE_CELERY="$(jq_val '.images.celery')"
 
-  export POSTGRES_HOST_PORT="$(jq_val '.ports.postgres')"
-  export PORT_REDIS="$(jq_val '.ports.redis')"
   export PORT_ODOO="$(jq_val '.ports.odoo')"
   export PORT_STAFF_API="$(jq_val '.ports.staffApi')"
 
-  export POSTGRES_PASSWORD="$(jq_val '.secrets.postgresPassword')"
   export PBMS_DB_PASSWORD="$(jq_val '.secrets.pbmsDbPassword')"
   export ODOO_ADMIN_PASSWORD="$(jq_val '.secrets.odooAdminPassword')"
 

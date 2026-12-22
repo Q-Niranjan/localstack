@@ -8,6 +8,7 @@ config/extension-docker.json    # registry profile: farmer | reference
 config/master-data-seed.json    # country pack for Master Data
 config/iam-seed.json            # IAM roles and permissions
 config/keycloak-seed.json       # Keycloak realm, clients, users
+config/awe-ui-config.json       # AWE admin UI Keycloak client
 ```
 
 ## Service modes (`config/base-docker.json`)
@@ -26,7 +27,7 @@ Current defaults:
 |---------|------|
 | all `services.optional` entries | **`docker`** |
 
-`services.required` (`postgres`, `redis`, `keycloak`, `iam-staff-portal-api`, `iam-seed`, `staff-edge`) always run in Docker.
+`services.required` (`keycloak`, `iam-staff-portal-api`, `iam-seed`, `staff-edge`) always run in Docker. Shared Postgres and Redis run from `../base`.
 
 After changing a mode, run `./run-stack.sh up` again.
 
@@ -38,11 +39,13 @@ echo '127.0.0.1 keycloak' | sudo tee -a /etc/hosts
 ./run-stack.sh check-images
 ./run-stack.sh up                 # start Docker services; print URLs
 ./run-stack.sh urls               # print URLs again
-./run-stack.sh down               # stop containers; host processes keep running
-./run-stack.sh reset              # down + delete volumes
+./run-stack.sh down               # stop containers; leave them and the data
+./run-stack.sh reset              # stop registry and drop its databases
 ```
 
-Default: every optional service runs in Docker.
+To stop and remove every localstack container and volume, run `../clean.sh`.
+
+Default: every optional service runs in Docker. `up` starts shared Postgres and Redis from `../base` if needed, then creates this stack's databases. `reset` drops only registry databases and Redis DB `0`. `up` refuses to start if a host port matches another localstack stack.
 
 ## Local staff-api and staff-ui
 

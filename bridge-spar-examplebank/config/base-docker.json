@@ -1,8 +1,6 @@
 {
   "projectName": "openg2p-bridge-spar-examplebank",
   "images": {
-    "postgres": "postgres:16-alpine",
-    "redis": "redis:7-alpine",
     "bridgePartnerApi": "openg2p/openg2p-bridge-partner-api:develop",
     "bridgeCelery": "openg2p/openg2p-bridge-celery:develop",
     "exampleBank": "openg2p/openg2p-bridge-example-bank-api:develop",
@@ -10,20 +8,15 @@
     "sparBeneApi": "openg2p/openg2p-spar-bene-portal-api:develop"
   },
   "ports": {
-    "_comment": "Host ports only. Keep these unique vs registry (15432, 16379, 8080, 18081-18096, 3000, 3080, 19000-19001, 3010-3012) and PBMS (15433, 16380, 18050-18051). PBMS expects Bridge at 18002.",
-    "postgres": 15434,
-    "redis": 16381,
+    "_comment": "Host ports only. Shared Postgres/Redis ports are in localstack/base/config/config.json. PBMS expects Bridge at 18002.",
     "bridgeApi": 18002,
     "exampleBank": 18003,
     "sparMapper": 18004,
     "sparBene": 18005
   },
   "services": {
-    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it on the host, false = off.",
-    "required": {
-      "postgres": true,
-      "redis": true
-    },
+    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it on the host, false = off. Postgres and Redis run in localstack/base.",
+    "required": {},
     "optional": {
       "bridge-partner-api": "docker",
       "celery-worker": "docker",
@@ -34,7 +27,6 @@
     }
   },
   "secrets": {
-    "postgresPassword": "admin",
     "bridgeDbPassword": "bridgepass",
     "sparDbPassword": "password"
   },

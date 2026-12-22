@@ -2,6 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE="$(cd "${ROOT}/../base" && pwd)"
+export LOCALSTACK_STACK_NAME=pbms
+# shellcheck source=../base/scripts/lib.sh
+source "${BASE}/scripts/lib.sh"
 # shellcheck source=scripts/load-compose-env.sh
 source "${ROOT}/scripts/load-compose-env.sh"
 
@@ -19,90 +23,21 @@ Config (edit these):
 EOF
 }
 
-# Services whose container should be waited on (mode docker only).
-docker_services() {
-  local s mode
-  for s in "$@"; do
-    mode="$(service_mode "$s")"
-    if [ "$mode" = "docker" ]; then
-      printf '%s\n' "$s"
-    fi
-  done
-}
-
 # COMPOSE_PROFILES (enabled services from config/base-docker.json → services)
 # is exported by load_compose_env.
 compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
+  docker compose -f "${ROOT}/docker-compose/compose.yaml" "$@"
 }
 
 check_images() {
-  local missing_list="" label ref svc
-
-  consider() {
-    local label=$1 svc=$2 ref=$3
-    if [ "$(service_mode "$svc")" != "docker" ]; then
-      return 0
-    fi
-    ensure_image "$label" "$ref" || true
-  }
-
-  append_missing() {
-    missing_list="${missing_list}  - ${1}: ${2}"$'\n'
-  }
-
-  ensure_image() {
-    label=$1 ref=$2
-    if [ -z "$ref" ] || [ "$ref" = null ]; then
-      append_missing "$label" '(not resolved)'
-      return 1
-    fi
-    if docker image inspect "$ref" >/dev/null 2>&1; then
-      return 0
-    fi
-    echo "[check-images] pulling ${label}: ${ref}" >&2
-    if ! docker pull "$ref" >&2; then
-      append_missing "$label" "$ref"
-      return 1
-    fi
-    if docker image inspect "$ref" >/dev/null 2>&1; then
-      return 0
-    fi
-    append_missing "$label" "$ref"
-    return 1
-  }
-
-  consider postgres postgres "${POSTGRES_IMAGE}"
-  consider redis redis "${REDIS_IMAGE}"
-  consider odoo odoo "${DOCKER_IMAGE_ODOO}"
-  consider staff-api staff-api "${DOCKER_IMAGE_STAFF_API}"
+  check_images_begin
+  consider_image odoo odoo "${DOCKER_IMAGE_ODOO}"
+  consider_image staff-api staff-api "${DOCKER_IMAGE_STAFF_API}"
   if [ "$(service_mode celery-worker)" = "docker" ] || [ "$(service_mode celery-beat)" = "docker" ]; then
     ensure_image celery "${DOCKER_IMAGE_CELERY}" || true
   fi
-
-  if [ -z "$missing_list" ]; then
-    echo "[check-images] all PBMS images present"
-    return 0
-  fi
-  local count
-  count=$(printf '%s' "$missing_list" | grep -c '^' || true)
-  echo "[check-images] missing ${count} image(s):" >&2
-  printf '%s' "$missing_list" >&2
-  echo >&2
-  echo "Pull failed. Check the image names in config/base-docker.json." >&2
-  return 1
-}
-
-service_on() {
-  local mode
-  mode="$(service_mode "$1")"
-  [ "$mode" = "docker" ] || [ "$mode" = "local" ]
-}
-
-print_section() {
-  printf '\n'
-  printf '  %s\n' "$1"
-  printf '  ─────────────────────────────────────────────────────────────────────────\n'
+  check_images_end "all PBMS images present" \
+    "Pull failed. Check the image names in config/base-docker.json."
 }
 
 print_stack_urls() {
@@ -175,18 +110,20 @@ case "$cmd" in
     check_images
     ;;
   check-ports)
-    bash "${ROOT}/scripts/check-ports.sh"
+    bash "${BASE}/scripts/check-ports.sh" "${ROOT}"
     ;;
   urls)
     load_compose_env || exit 1
     print_stack_urls
     ;;
   up)
-    bash "${ROOT}/scripts/check-ports.sh"
+    bash "${BASE}/scripts/check-ports.sh" "${ROOT}"
     if ! check_images; then
       echo "[run-stack] pull missing images (see check-images output)" >&2
       exit 1
     fi
+    ensure_base
+    bash "${ROOT}/scripts/ensure-db.sh"
     compose up -d "$@"
     if [ "$(service_mode odoo)" = "docker" ] || [ "$(service_mode staff-api)" = "docker" ]; then
       bash "${ROOT}/scripts/seed.sh"
@@ -195,10 +132,11 @@ case "$cmd" in
     ;;
   # '*' = every profile, so services since switched off are stopped too.
   down)
-    COMPOSE_PROFILES='*' compose down --remove-orphans "$@"
+    COMPOSE_PROFILES='*' compose stop "$@"
     ;;
   reset)
     COMPOSE_PROFILES='*' compose down -v --remove-orphans "$@"
+    bash "${ROOT}/scripts/reset-db.sh"
     ;;
   status) compose ps "$@" ;;
   logs)

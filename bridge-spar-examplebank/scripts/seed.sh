@@ -7,20 +7,22 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BASE="$(cd "${ROOT}/../base" && pwd)"
+export LOCALSTACK_STACK_NAME=bridge-spar
 # shellcheck source=scripts/load-compose-env.sh
 source "${ROOT}/scripts/load-compose-env.sh"
 load_compose_env
 
 if [ "$(service_mode spar-mapper-api)" = "docker" ]; then
-  bash "${ROOT}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_MAPPER}/ping" 60 5
+  bash "${BASE}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_MAPPER}/ping" 60 5
 elif [ "$(service_mode spar-bene-api)" = "docker" ]; then
-  bash "${ROOT}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_BENE}/ping" 60 5
+  bash "${BASE}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_BENE}/ping" 60 5
 else
-  echo "[bridge-spar-seed] SPAR APIs are not docker; waiting for SPAR schema on this stack's Postgres"
+  echo "[bridge-spar-seed] SPAR APIs are not docker; waiting for SPAR schema on shared Postgres"
 fi
 
 if [ "$(service_mode spar-bene-api)" = "docker" ] && [ "$(service_mode spar-mapper-api)" = "docker" ]; then
-  bash "${ROOT}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_BENE}/ping" 60 5
+  bash "${BASE}/scripts/wait-http.sh" "http://localhost:${PORT_SPAR_BENE}/ping" 60 5
 fi
 
 if [ "$(service_mode spar-mapper-api)" = "docker" ] || [ "$(service_mode spar-bene-api)" = "docker" ]; then
@@ -31,13 +33,13 @@ else
 fi
 
 if [ "$(service_mode example-bank)" = "docker" ]; then
-  bash "${ROOT}/scripts/wait-http.sh" "http://localhost:${PORT_EXAMPLE_BANK}/ping" 60 5
+  bash "${BASE}/scripts/wait-http.sh" "http://localhost:${PORT_EXAMPLE_BANK}/ping" 60 5
 else
   echo "[bridge-spar-seed] example-bank is $(service_mode example-bank); skip example bank wait"
 fi
 
 if [ "$(service_mode bridge-partner-api)" = "docker" ]; then
-  bash "${ROOT}/scripts/wait-http.sh" "http://localhost:${PORT_BRIDGE_API}/ping" 60 5
+  bash "${BASE}/scripts/wait-http.sh" "http://localhost:${PORT_BRIDGE_API}/ping" 60 5
 else
   echo "[bridge-spar-seed] bridge-partner-api is $(service_mode bridge-partner-api); skip Bridge wait"
 fi

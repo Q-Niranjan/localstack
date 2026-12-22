@@ -24,35 +24,6 @@ x-bgtask-db-env: &bgtask-db-env
   STAFF_PORTAL_API_DB_PASSWORD_SR: ${REGISTRY_DB_PASSWORD}
 
 services:
-  postgres:
-    profiles: ["postgres"]
-    image: ${POSTGRES_IMAGE}
-    command: ["postgres", "-c", "max_connections=200"]
-    environment:
-      POSTGRES_PASSWORD: *pg-password
-      PBMS_DB_PASSWORD: ${PBMS_DB_PASSWORD}
-    volumes:
-      - ./compose-init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
-      - postgres-data:/var/lib/postgresql/data
-    ports:
-      - "${POSTGRES_HOST_PORT}:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
-
-  redis:
-    profiles: ["redis"]
-    image: ${REDIS_IMAGE}
-    ports:
-      - "${PORT_REDIS}:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 15
-
   odoo:
     <<: *host-gateway
     profiles: ["odoo"]
@@ -77,9 +48,6 @@ services:
       - odoo-data:/var/lib/odoo
     ports:
       - "${PORT_ODOO}:8069"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/login')\""]
       interval: 10s
@@ -106,9 +74,6 @@ services:
       BG_TASK_NO_OF_WORKERS: "2"
     ports:
       - "${PORT_STAFF_API}:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -153,11 +118,6 @@ services:
       BG_TASK_CELERY_WORKERS_DB_PASSWORD_PBMS: ${PBMS_DB_PASSWORD}
       BG_TASK_CELERY_WORKERS_KEYMANAGER_AUTH_ENABLED: "false"
       BG_TASK_CELERY_WORKERS_CRYPTO_BACKEND: local
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
 
   celery-beat:
     <<: *host-gateway
@@ -189,12 +149,11 @@ services:
       BG_TASK_CELERY_BEAT_DB_DBNAME_PBMS: ${DB_NAME_PBMS}
       BG_TASK_CELERY_BEAT_DB_USERNAME_PBMS: ${DB_USER_PBMS}
       BG_TASK_CELERY_BEAT_DB_PASSWORD_PBMS: ${PBMS_DB_PASSWORD}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
 
 volumes:
-  postgres-data:
   odoo-data:
+
+networks:
+  default:
+    name: openg2p-base
+    external: true

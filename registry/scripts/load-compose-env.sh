@@ -6,26 +6,8 @@
 # containers reach it at host.docker.internal:<published port>, and the host
 # process reaches Docker services at localhost:<published port>.
 
-# service_mode <compose-service> → docker | local | off
-service_mode() {
-  local name="$1"
-  local base="${LOCALSTACK_BASE_JSON:?}"
-  local raw
-  # `//` treats false as empty, so test key presence instead.
-  raw="$(jq -r --arg n "$name" '
-    if (.services.required | has($n)) then .services.required[$n]
-    elif (.services.optional | has($n)) then .services.optional[$n]
-    else "missing" end
-    | if type == "boolean" then (if . then "docker" else "off" end) else tostring end
-  ' "$base")"
-  case "$raw" in
-    docker|local|off) printf '%s' "$raw" ;;
-    *)
-      echo "[localstack] service ${name}: expected docker, local, or false (got ${raw})" >&2
-      return 1
-      ;;
-  esac
-}
+# shellcheck source=../../base/scripts/lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../base/scripts" && pwd)/lib.sh"
 
 # peer_url <docker|host> <compose-service> <container-port> <host-port>
 # docker audience: service DNS when that service is a container, otherwise host.docker.internal.
@@ -81,8 +63,7 @@ load_compose_env() {
   fi
 
   export COMPOSE_PROJECT_NAME="$(jq_val '.projectName')"
-  export POSTGRES_IMAGE="$(jq_val '.images.postgres')"
-  export REDIS_IMAGE="$(jq_val '.images.redis')"
+  load_base_env
   export MINIO_IMAGE="$(jq_val '.images.minio')"
   # jq `//` treats false as empty, so test the boolean itself.
   if [ "$(jq_val '.minioBundled')" = "false" ]; then
@@ -160,8 +141,6 @@ load_compose_env() {
   export DOCKER_IMAGE_CELERY="$(jq_ext '.profiles[$a].images.celery')"
   export DOCKER_IMAGE_DB_SEED="$(jq_ext '.profiles[$a].images.dbSeed')"
   export DOCKER_IMAGE_STAFF_UI="$(jq_ext '.profiles[$a].images.staffUi')"
-  export POSTGRES_HOST_PORT="$(jq_val '.ports.postgres')"
-  export PORT_REDIS="$(jq_val '.ports.redis')"
   export KEYCLOAK_HOST_PORT="$(jq_val '.ports.keycloak')"
   export PORT_IAM="$(jq_val '.ports.iam')"
   export PORT_MASTER_DATA="$(jq_val '.ports.masterData')"
@@ -180,7 +159,6 @@ load_compose_env() {
   if [ "$MINIO_BUNDLED" = true ]; then
     export MINIO_ENDPOINT_FROM_HOST="localhost:${PORT_MINIO}"
   fi
-  export POSTGRES_PASSWORD="$(jq_val '.secrets.postgresPassword')"
   export MINIO_ROOT_USER="$(jq_val '.secrets.minioUser')"
   export MINIO_ROOT_PASSWORD="$(jq_val '.secrets.minioPassword')"
   export KEYCLOAK_ADMIN="$(jq_val '.secrets.keycloakAdmin')"

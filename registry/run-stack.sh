@@ -2,12 +2,16 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE="$(cd "${ROOT}/../base" && pwd)"
+export LOCALSTACK_STACK_NAME=registry
+# shellcheck source=../base/scripts/lib.sh
+source "${BASE}/scripts/lib.sh"
 # shellcheck source=scripts/load-compose-env.sh
 source "${ROOT}/scripts/load-compose-env.sh"
 
 usage() {
   cat <<EOF
-usage: $(basename "$0") {up|down|reset|status|logs|seed|run|check-images|urls|help} [reference|farmer|nsr]
+usage: $(basename "$0") {up|down|reset|status|logs|seed|run|check-images|check-ports|urls|help} [reference|farmer|nsr]
 
 Config (edit these):
   config/base-docker.json        images, ports, secrets, per-service docker|local|false
@@ -25,95 +29,29 @@ Config (edit these):
 EOF
 }
 
-# Services whose container should be waited on (mode docker only).
-docker_services() {
-  local s mode
-  for s in "$@"; do
-    mode="$(service_mode "$s")"
-    if [ "$mode" = "docker" ]; then
-      printf '%s\n' "$s"
-    fi
-  done
-}
-
 # COMPOSE_PROFILES (enabled services from config/base-docker.json → services)
 # is exported by load_compose_env.
 compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
+  docker compose -f "${ROOT}/docker-compose/compose.yaml" "$@"
 }
 
 check_images() {
   local ext="${LOCALSTACK_EXTENSION:-}"
-  local missing_list="" label ref svc
 
-  consider() {
-    local label=$1 svc=$2 ref=$3
-    if [ "$(service_mode "$svc")" != "docker" ]; then
-      return 0
-    fi
-    ensure_image "$label" "$ref" || true
-  }
-
-  append_missing() {
-    missing_list="${missing_list}  - ${1}: ${2}"$'\n'
-  }
-
-  ensure_image() {
-    label=$1 ref=$2
-    if [ -z "$ref" ] || [ "$ref" = null ]; then
-      append_missing "$label" '(not resolved)'
-      return 1
-    fi
-    if docker image inspect "$ref" >/dev/null 2>&1; then
-      return 0
-    fi
-    echo "[check-images] pulling ${label}: ${ref}" >&2
-    if ! docker pull "$ref" >&2; then
-      append_missing "$label" "$ref"
-      return 1
-    fi
-    if docker image inspect "$ref" >/dev/null 2>&1; then
-      return 0
-    fi
-    append_missing "$label" "$ref"
-    return 1
-  }
-
-  consider staff-api staff-api "${DOCKER_IMAGE_STAFF_API}"
-  consider partner-api partner-api "${DOCKER_IMAGE_PARTNER_API}"
+  check_images_begin
+  consider_image staff-api staff-api "${DOCKER_IMAGE_STAFF_API}"
+  consider_image partner-api partner-api "${DOCKER_IMAGE_PARTNER_API}"
   if [ "$(service_mode celery-worker)" = "docker" ] || [ "$(service_mode celery-beat)" = "docker" ]; then
     ensure_image celery "${DOCKER_IMAGE_CELERY}" || true
   fi
-  consider db-seed db-seed "${DOCKER_IMAGE_DB_SEED}"
-  consider master-data-seed master-data-seed "${DOCKER_IMAGE_MASTER_DATA_DB_SEED}"
-  consider staff-ui staff-ui "${DOCKER_IMAGE_STAFF_UI}"
-  consider iam-ui iam-ui "${DOCKER_IMAGE_IAM_STAFF_UI}"
-  consider master-data-ui master-data-ui "${DOCKER_IMAGE_MASTER_DATA_UI}"
-  consider awe-ui awe-ui "${DOCKER_IMAGE_AWE_UI}"
-
-  if [ -z "$missing_list" ]; then
-    echo "[check-images] extension=${ext} — all registry images present"
-    return 0
-  fi
-  local count
-  count=$(printf '%s' "$missing_list" | grep -c '^' || true)
-  echo "[check-images] still missing ${count} image(s) for extension '${ext}':" >&2
-  printf '%s' "$missing_list" >&2
-  echo >&2
-  echo "Pull failed or image not on the registry — build locally and tag to match config/extension-docker.json." >&2
-  return 1
-}
-
-service_on() {
-  local mode
-  mode="$(service_mode "$1")"
-  [ "$mode" = "docker" ] || [ "$mode" = "local" ]
-}
-
-print_section() {
-  printf '\n'
-  printf '  %s\n' "$1"
-  printf '  ─────────────────────────────────────────────────────────────────────────\n'
+  consider_image db-seed db-seed "${DOCKER_IMAGE_DB_SEED}"
+  consider_image master-data-seed master-data-seed "${DOCKER_IMAGE_MASTER_DATA_DB_SEED}"
+  consider_image staff-ui staff-ui "${DOCKER_IMAGE_STAFF_UI}"
+  consider_image iam-ui iam-ui "${DOCKER_IMAGE_IAM_STAFF_UI}"
+  consider_image master-data-ui master-data-ui "${DOCKER_IMAGE_MASTER_DATA_UI}"
+  consider_image awe-ui awe-ui "${DOCKER_IMAGE_AWE_UI}"
+  check_images_end "extension=${ext} — all registry images present" \
+    "Pull failed or image not on the registry — build locally and tag to match config/extension-docker.json."
 }
 
 print_stack_urls() {
@@ -278,7 +216,7 @@ if [ $# -gt 0 ] && [[ "${1:-}" =~ ^(reference|farmer|nsr)$ ]]; then
 fi
 
 case "$cmd" in
-  up|down|reset|status|logs|seed|run|check-images) load_compose_env "$EXT" || exit 1 ;;
+  up|down|reset|status|logs|seed|run|check-images|check-ports) load_compose_env "$EXT" || exit 1 ;;
 esac
 
 run_local_seed() {
@@ -328,15 +266,21 @@ case "$cmd" in
   check-images)
     check_images
     ;;
+  check-ports)
+    bash "${BASE}/scripts/check-ports.sh" "${ROOT}"
+    ;;
   urls)
     load_compose_env "$EXT" || exit 1
     print_stack_urls
     ;;
   up)
+    bash "${BASE}/scripts/check-ports.sh" "${ROOT}"
     if ! check_images; then
       echo "[run-stack] pull or build missing images (see check-images output)" >&2
       exit 1
     fi
+    ensure_base
+    bash "${ROOT}/scripts/ensure-db.sh"
     pull_svcs=()
     while IFS= read -r s; do
       [ -n "$s" ] && pull_svcs+=("$s")
@@ -359,13 +303,14 @@ case "$cmd" in
     if [ -n "${LOCAL_SERVICES:-}" ]; then
       echo "[run-stack] compose is stopping. Host processes keep running: ${LOCAL_SERVICES}" >&2
     fi
-    COMPOSE_PROFILES='*' compose down --remove-orphans "$@"
+    COMPOSE_PROFILES='*' compose stop "$@"
     ;;
   reset)
     if [ "${MINIO_BUNDLED:-false}" = "true" ]; then
-      echo "[run-stack] reset removes Docker volumes (including bundled MinIO data)." >&2
+      echo "[run-stack] reset removes registry Docker volumes (including bundled MinIO data)." >&2
     fi
     COMPOSE_PROFILES='*' compose down -v --remove-orphans "$@"
+    bash "${ROOT}/scripts/reset-db.sh"
     ;;
   status) compose ps "$@" ;;
   logs)

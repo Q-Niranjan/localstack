@@ -23,7 +23,7 @@ Current defaults:
 |---------|------|
 | all `services.optional` entries | **`docker`** |
 
-`services.required` (`postgres`, `redis`) always run in Docker.
+Shared Postgres and Redis run from `../base`. PBMS uses Redis DB `1`.
 
 After changing a mode, run `./run-stack.sh up` again.
 
@@ -33,11 +33,13 @@ After changing a mode, run `./run-stack.sh up` again.
 ./run-stack.sh check-images
 ./run-stack.sh up                 # start Docker services, seed, print URLs
 ./run-stack.sh urls               # print URLs again
-./run-stack.sh down               # stop containers; host processes keep running
-./run-stack.sh reset              # down + delete volumes
+./run-stack.sh down               # stop containers; leave them and the data
+./run-stack.sh reset              # stop PBMS and drop its databases
 ```
 
-Default: every optional service runs in Docker. If an image is not present locally, `up` and `check-images` pull it.
+To stop and remove every localstack container and volume, run `../clean.sh`.
+
+Default: every optional service runs in Docker. If an image is not present locally, `up` and `check-images` pull it. `up` starts shared Postgres and Redis from `../base` if needed, then creates this stack's databases. `reset` drops only PBMS databases and Redis DB `1`.
 
 ## Seed
 
@@ -77,8 +79,8 @@ Odoo login: `admin` / `admin`. Master password: `admin`.
 
 ## Notes
 
-- PBMS has its own Postgres (`15433`) and Redis (`16380`). Registry uses `15432` and `16379`.
+- Shared Postgres is on `15432` and Redis on `16379` from `../base`.
 - PBMS reads the registry database on `host.docker.internal:15432` when that stack is up.
-- `./run-stack.sh up` refuses to start if a PBMS host port matches a registry port.
+- `./run-stack.sh up` refuses to start if a PBMS host port matches registry or Bridge/SPAR.
 - Bridge API is expected at `http://host.docker.internal:18002`.
 - First Odoo start installs the PBMS apps. `up` waits until seed finishes, then prints the URLs.

@@ -7,13 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/load-compose-env.sh"
 load_compose_env
 
-compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
-}
-
 psql_db() {
-  compose exec -T -e PGPASSWORD="${POSTGRES_PASSWORD}" postgres \
-    psql -U postgres -d "${DB_NAME_PBMS}" -v ON_ERROR_STOP=1 "$@"
+  base_psql -d "${DB_NAME_PBMS}" -v ON_ERROR_STOP=1 "$@"
 }
 
 if ! psql_db -tAc "SELECT 1 FROM information_schema.tables WHERE table_name='ir_config_parameter'" | grep -q 1; then

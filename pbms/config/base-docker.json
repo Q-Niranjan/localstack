@@ -1,25 +1,18 @@
 {
   "projectName": "openg2p-pbms",
   "images": {
-    "postgres": "postgres:16-alpine",
-    "redis": "redis:7-alpine",
     "odoo": "openg2p/openg2p-pbms-odoo:develop",
     "staffApi": "openg2p/openg2p-pbms-staff-api:develop",
     "celery": "openg2p/openg2p-pbms-celery:develop"
   },
   "ports": {
-    "_comment": "Host ports only. Keep these unique vs registry (15432, 16379, 8080, 18081-18096, 3000, 3080, 19000-19001, 3010-3012).",
-    "postgres": 15433,
-    "redis": 16380,
+    "_comment": "Host ports only. Shared Postgres/Redis ports are in localstack/base/config/config.json.",
     "odoo": 18051,
     "staffApi": 18050
   },
   "services": {
-    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it on the host, false = off.",
-    "required": {
-      "postgres": true,
-      "redis": true
-    },
+    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it on the host, false = off. Postgres and Redis run in localstack/base.",
+    "required": {},
     "optional": {
       "odoo": "docker",
       "staff-api": "docker",
@@ -28,7 +21,6 @@
     }
   },
   "secrets": {
-    "postgresPassword": "admin",
     "pbmsDbPassword": "pbmspass",
     "odooAdminPassword": "admin"
   },

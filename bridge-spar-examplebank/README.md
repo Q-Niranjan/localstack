@@ -23,7 +23,7 @@ Current defaults:
 |---------|------|
 | all `services.optional` entries | **`docker`** |
 
-`services.required` (`postgres`, `redis`) always run in Docker.
+Shared Postgres and Redis run from `../base`. Bridge uses Redis DB `2`; example bank uses Redis DB `3`.
 
 After changing a mode, run `./run-stack.sh up` again.
 
@@ -33,11 +33,13 @@ After changing a mode, run `./run-stack.sh up` again.
 ./run-stack.sh check-images
 ./run-stack.sh up                 # start Docker services, seed, print URLs
 ./run-stack.sh urls               # print URLs again
-./run-stack.sh down               # stop containers; host processes keep running
-./run-stack.sh reset              # down + delete volumes
+./run-stack.sh down               # stop containers; leave them and the data
+./run-stack.sh reset              # stop Bridge/SPAR and drop its databases
 ```
 
-Default: every optional service runs in Docker. If an image is not present locally, `up` and `check-images` pull it.
+To stop and remove every localstack container and volume, run `../clean.sh`.
+
+Default: every optional service runs in Docker. If an image is not present locally, `up` and `check-images` pull it. `up` starts shared Postgres and Redis from `../base` if needed, then creates this stack's databases. `reset` drops only Bridge/SPAR/example bank databases and Redis DBs `2` and `3`.
 
 ## Seed
 
@@ -46,7 +48,7 @@ API images migrate on start. When a SPAR, example bank, or Bridge API is `docker
 ```bash
 # Seed:
 #   wait APIs            SPAR mapper/bene, example bank, Bridge partner API
-#   spar-strategies      strategy ids 1, 2, and 5 from docker/spar-strategies.sql
+#   spar-strategies      strategy ids 1, 2, and 5 from docker-compose/spar-strategies.sql
 #   example bank         treasury account from config/base-docker.json
 #   farmer ID→FA links   registry internal_record_id → example bank account
 ./run-stack.sh up
@@ -84,8 +86,8 @@ This stack has no first-party UI.
 
 ## Notes
 
-- This stack has its own Postgres (`15434`) and Redis (`16381`). Registry uses `15432` / `16379`. PBMS uses `15433` / `16380`.
+- Shared Postgres is on `15432` and Redis on `16379` from `../base`.
 - PBMS expects Bridge at `http://host.docker.internal:18002`.
-- `./run-stack.sh up` refuses to start if a host port matches registry or PBMS.
+- `./run-stack.sh up` refuses to start if a host port matches another localstack stack.
 - Bridge Celery resolves financial addresses through SPAR mapper and pays through the example bank.
 - First start migrates Bridge, SPAR, and example bank schemas. `up` waits until seed finishes, then prints the URLs.

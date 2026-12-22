@@ -1,24 +1,8 @@
 # shellcheck shell=bash
 # Load config/base-docker.json into the environment for docker compose.
 
-service_mode() {
-  local name="$1"
-  local base="${LOCALSTACK_BASE_JSON:?}"
-  local raw
-  raw="$(jq -r --arg n "$name" '
-    if (.services.required | has($n)) then .services.required[$n]
-    elif (.services.optional | has($n)) then .services.optional[$n]
-    else "missing" end
-    | if type == "boolean" then (if . then "docker" else "off" end) else tostring end
-  ' "$base")"
-  case "$raw" in
-    docker|local|off) printf '%s' "$raw" ;;
-    *)
-      echo "[bridge-spar] service ${name}: expected docker, local, or false (got ${raw})" >&2
-      return 1
-      ;;
-  esac
-}
+# shellcheck source=../../base/scripts/lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../base/scripts" && pwd)/lib.sh"
 
 load_compose_env() {
   local root
@@ -50,22 +34,18 @@ load_compose_env() {
   fi
 
   export COMPOSE_PROJECT_NAME="$(jq_val '.projectName')"
-  export POSTGRES_IMAGE="$(jq_val '.images.postgres')"
-  export REDIS_IMAGE="$(jq_val '.images.redis')"
+  load_base_env
   export DOCKER_IMAGE_BRIDGE_PARTNER_API="$(jq_val '.images.bridgePartnerApi')"
   export DOCKER_IMAGE_BRIDGE_CELERY="$(jq_val '.images.bridgeCelery')"
   export DOCKER_IMAGE_EXAMPLE_BANK="$(jq_val '.images.exampleBank')"
   export DOCKER_IMAGE_SPAR_MAPPER_API="$(jq_val '.images.sparMapperApi')"
   export DOCKER_IMAGE_SPAR_BENE_API="$(jq_val '.images.sparBeneApi')"
 
-  export POSTGRES_HOST_PORT="$(jq_val '.ports.postgres')"
-  export PORT_REDIS="$(jq_val '.ports.redis')"
   export PORT_BRIDGE_API="$(jq_val '.ports.bridgeApi')"
   export PORT_EXAMPLE_BANK="$(jq_val '.ports.exampleBank')"
   export PORT_SPAR_MAPPER="$(jq_val '.ports.sparMapper')"
   export PORT_SPAR_BENE="$(jq_val '.ports.sparBene')"
 
-  export POSTGRES_PASSWORD="$(jq_val '.secrets.postgresPassword')"
   export BRIDGE_DB_PASSWORD="$(jq_val '.secrets.bridgeDbPassword')"
   export SPAR_DB_PASSWORD="$(jq_val '.secrets.sparDbPassword')"
 

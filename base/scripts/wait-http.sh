@@ -5,6 +5,7 @@ set -euo pipefail
 url="${1:-}"
 attempts="${2:-60}"
 delay="${3:-5}"
+label="${LOCALSTACK_STACK_NAME:-localstack}"
 
 if [ -z "$url" ]; then
   echo "usage: wait-http.sh <url> [attempts] [delay-seconds]" >&2
@@ -15,10 +16,10 @@ i=0
 until curl -sf -o /dev/null --max-time 5 "$url"; do
   i=$((i + 1))
   if [ "$i" -ge "$attempts" ]; then
-    echo "[pbms] timed out waiting for ${url}" >&2
+    echo "[${label}] timed out waiting for ${url}" >&2
     exit 1
   fi
-  echo "[pbms] waiting for ${url} (${i}/${attempts})"
+  echo "[${label}] waiting for ${url} (${i}/${attempts})"
   sleep "$delay"
 done
-echo "[pbms] ${url} is up"
+echo "[${label}] ${url} is up"

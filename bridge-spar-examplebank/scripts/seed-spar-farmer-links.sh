@@ -8,10 +8,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/load-compose-env.sh"
 load_compose_env
 
-compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
-}
-
 if [ "${SPAR_SEED_FARMER_LINKS}" != "true" ]; then
   echo "[spar-seed] farmer links disabled in config/spar-seed.json"
   exit 0
@@ -32,7 +28,7 @@ registry_psql() {
 }
 
 spar_psql() {
-  compose exec -T -e PGPASSWORD="${SPAR_DB_PASSWORD}" postgres \
+  base_compose exec -T -e PGPASSWORD="${SPAR_DB_PASSWORD}" postgres \
     psql -U "${DB_USER_SPAR}" -d "${DB_NAME_SPAR}" "$@"
 }
 

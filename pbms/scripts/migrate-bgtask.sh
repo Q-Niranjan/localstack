@@ -8,7 +8,7 @@ source "${ROOT}/scripts/load-compose-env.sh"
 load_compose_env
 
 compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
+  docker compose -f "${ROOT}/docker-compose/compose.yaml" "$@"
 }
 
 if [ "$(service_mode staff-api)" != "docker" ]; then

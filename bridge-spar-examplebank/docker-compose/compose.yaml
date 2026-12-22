@@ -31,36 +31,6 @@ x-bridge-beat-db-env: &bridge-beat-db-env
   G2P_BRIDGE_CELERY_BEAT_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
 
 services:
-  postgres:
-    profiles: ["postgres"]
-    image: ${POSTGRES_IMAGE}
-    command: ["postgres", "-c", "max_connections=200"]
-    environment:
-      POSTGRES_PASSWORD: *pg-password
-      BRIDGE_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
-      SPAR_DB_PASSWORD: ${SPAR_DB_PASSWORD}
-    volumes:
-      - ./compose-init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
-      - postgres-data:/var/lib/postgresql/data
-    ports:
-      - "${POSTGRES_HOST_PORT}:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
-
-  redis:
-    profiles: ["redis"]
-    image: ${REDIS_IMAGE}
-    ports:
-      - "${PORT_REDIS}:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 15
-
   spar-mapper-api:
     <<: *host-gateway
     profiles: ["spar-mapper-api"]
@@ -82,9 +52,6 @@ services:
       SPAR_MAPPER_PARTNER_API_OPENAPI_ROOT_PATH: "/"
     ports:
       - "${PORT_SPAR_MAPPER}:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -111,9 +78,6 @@ services:
       G2P_SPAR_BENE_PORTAL_API_OPENAPI_ROOT_PATH: "/"
     ports:
       - "${PORT_SPAR_BENE}:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -147,11 +111,6 @@ services:
       EXAMPLE_BANK_OPENAPI_ROOT_PATH: "/"
     ports:
       - "${PORT_EXAMPLE_BANK}:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -178,11 +137,6 @@ services:
       G2P_BRIDGE_OPENAPI_ROOT_PATH: "/"
     ports:
       - "${PORT_BRIDGE_API}:8000"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -215,10 +169,6 @@ services:
       G2P_BRIDGE_CELERY_WORKERS_SPONSOR_BANK_CONFIGURATIONS: ${SPONSOR_BANK_CONFIGURATIONS}
       G2P_BRIDGE_CELERY_WORKERS_BANK_FA_DECONSTRUCT_STRATEGY: '^account_number:(?P<account_number>.*)\.branch_code:(?P<branch_code>.*)\.bank_code:(?P<bank_code>.*)\.mobile_number:(?P<mobile_number>.*)\.email_address:(?P<email_address>.*)\.fa_type:(?P<fa_type>.*)$$'
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
       spar-mapper-api:
         condition: service_healthy
         required: false
@@ -243,11 +193,8 @@ services:
       G2P_BRIDGE_CELERY_BEAT_FUNDS_BLOCKED_FREQUENCY: "10"
       G2P_BRIDGE_CELERY_BEAT_FUNDS_DISBURSEMENT_FREQUENCY: "10"
       G2P_BRIDGE_CELERY_BEAT_NO_OF_TASKS_TO_PROCESS: "2"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
 
-volumes:
-  postgres-data:
+networks:
+  default:
+    name: openg2p-base
+    external: true

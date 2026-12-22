@@ -217,7 +217,7 @@ if is_local awe; then
   cat > "${local_dir}/awe.env" <<EOF
 $(header)
 # Listen on ${PORT_AWE}. Point CONFIG_PATH at the stack file (no keycloak: section).
-CONFIG_PATH=${root}/docker/awe-config.yaml
+CONFIG_PATH=${root}/docker-compose/awe-config.yaml
 DB_HOST=${PG_HOST_FROM_HOST}
 DB_PORT=${PG_PORT_FROM_HOST}
 DB_NAME=${DB_NAME_AWE}
@@ -237,7 +237,7 @@ fi
 if is_local awe-ui; then
   cat > "${local_dir}/awe-ui.env" <<EOF
 $(header)
-# Listen on ${PORT_AWE_UI}. Keycloak client config: ${root}/docker/awe-ui-config.json
+# Listen on ${PORT_AWE_UI}. Keycloak client config: ${root}/config/awe-ui-config.json
 # Proxy /v1/awe/ to ${AWE_URL_FROM_HOST}
 PORT=${PORT_AWE_UI}
 AWE_API_URL=${AWE_URL_FROM_HOST}
@@ -247,7 +247,7 @@ fi
 if is_local id-generator; then
   cat > "${local_dir}/id-generator.env" <<EOF
 $(header)
-# Listen on ${PORT_ID_GENERATOR}. Config file: ${root}/docker/compose-id-generator.yaml
+# Listen on ${PORT_ID_GENERATOR}. Config file: ${root}/docker-compose/compose-id-generator.yaml
 DB_HOST=${PG_HOST_FROM_HOST}
 DB_PORT=${PG_PORT_FROM_HOST}
 DB_NAME=${DB_NAME_IDGEN}
@@ -517,7 +517,7 @@ iam_lines() {
   printf '        set $iam_upstream %s;\n        proxy_pass $iam_upstream;' "$IAM_URL_FROM_DOCKER"
 }
 
-tpl="$(cat "${root}/docker/nginx-edge.conf")"
+tpl="$(cat "${root}/docker-compose/nginx-edge.conf")"
 ui="$(ui_lines)"
 iam="$(iam_lines)"
 tpl="${tpl//__UI_UPSTREAM_LINES__/$ui}"

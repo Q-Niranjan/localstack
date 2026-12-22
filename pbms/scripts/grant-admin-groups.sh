@@ -8,13 +8,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/load-compose-env.sh"
 load_compose_env
 
-compose() {
-  docker compose -f "${ROOT}/docker/compose.yaml" "$@"
-}
-
 psql_db() {
-  compose exec -T -e PGPASSWORD="${POSTGRES_PASSWORD}" postgres \
-    psql -U postgres -d "${DB_NAME_PBMS}" "$@"
+  base_psql -d "${DB_NAME_PBMS}" "$@"
 }
 
 if ! psql_db -tAc "SELECT 1 FROM ir_module_module WHERE name='g2p_pbms' AND state='installed'" 2>/dev/null | grep -q 1; then
