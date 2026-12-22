@@ -14,7 +14,7 @@ Config (edit these):
   config/odoo-seed.json      Odoo bootstrap modules, admin login, PBMS groups
 
   services.optional.<name> = "docker" | "local" | false
-  This stack does not pull images. Load them yourself, then:
+  Missing images are pulled on ./run-stack.sh up
   ./run-stack.sh up
 EOF
 }
@@ -60,6 +60,14 @@ check_images() {
     if docker image inspect "$ref" >/dev/null 2>&1; then
       return 0
     fi
+    echo "[check-images] pulling ${label}: ${ref}" >&2
+    if ! docker pull "$ref" >&2; then
+      append_missing "$label" "$ref"
+      return 1
+    fi
+    if docker image inspect "$ref" >/dev/null 2>&1; then
+      return 0
+    fi
     append_missing "$label" "$ref"
     return 1
   }
@@ -81,7 +89,7 @@ check_images() {
   echo "[check-images] missing ${count} image(s):" >&2
   printf '%s' "$missing_list" >&2
   echo >&2
-  echo "Load or build the images and tag them to match config/base-docker.json." >&2
+  echo "Pull failed. Check the image names in config/base-docker.json." >&2
   return 1
 }
 
@@ -176,7 +184,7 @@ case "$cmd" in
   up)
     bash "${ROOT}/scripts/check-ports.sh"
     if ! check_images; then
-      echo "[run-stack] load missing images (see check-images output)" >&2
+      echo "[run-stack] pull missing images (see check-images output)" >&2
       exit 1
     fi
     compose up -d "$@"

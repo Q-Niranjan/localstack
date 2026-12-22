@@ -1,0 +1,16 @@
+{
+  "_comment": "SPAR seed after API migrate. Farmer links read the registry stack DB when it is up.",
+  "farmerLinks": {
+    "enabled": true,
+    "limit": 500,
+    "strategyId": 5,
+    "registerTable": "g2p_register_farmers"
+  },
+  "registry": {
+    "host": "127.0.0.1",
+    "port": 15432,
+    "user": "registry_user",
+    "password": "admin",
+    "name": "registry"
+  }
+}

@@ -37,7 +37,7 @@ After changing a mode, run `./run-stack.sh up` again.
 ./run-stack.sh reset              # down + delete volumes
 ```
 
-Default: every optional service runs in Docker. This stack does not pull images.
+Default: every optional service runs in Docker. If an image is not present locally, `up` and `check-images` pull it.
 
 ## Seed
 
