@@ -1,0 +1,200 @@
+# OpenG2P PBMS local stack — ./run-stack.sh loads config/base-docker.json
+#
+#   ./run-stack.sh up
+x-pg-password: &pg-password ${POSTGRES_PASSWORD}
+x-host-gateway: &host-gateway
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-registry-adapter-env: &registry-adapter-env
+  REGISTRY_ADAPTERS_FARMER_CONNECTOR: ${REGISTRY_CONNECTOR}
+  REGISTRY_ADAPTERS_FARMER_CONNECTION_STRING: ${REGISTRY_CONNECTION_STRING}
+
+x-bgtask-db-env: &bgtask-db-env
+  STAFF_PORTAL_API_DB_DRIVER: postgresql+asyncpg
+  STAFF_PORTAL_API_DB_HOSTNAME: postgres
+  STAFF_PORTAL_API_DB_PORT: "5432"
+  STAFF_PORTAL_API_DB_DBNAME: ${DB_NAME_BGTASK}
+  STAFF_PORTAL_API_DB_USERNAME: ${DB_USER_BGTASK}
+  STAFF_PORTAL_API_DB_PASSWORD: *pg-password
+  STAFF_PORTAL_API_DB_HOSTNAME_SR: ${REGISTRY_DB_HOST}
+  STAFF_PORTAL_API_DB_PORT_SR: ${REGISTRY_DB_PORT}
+  STAFF_PORTAL_API_DB_DBNAME_SR: ${REGISTRY_DB_NAME}
+  STAFF_PORTAL_API_DB_USERNAME_SR: ${REGISTRY_DB_USER}
+  STAFF_PORTAL_API_DB_PASSWORD_SR: ${REGISTRY_DB_PASSWORD}
+
+services:
+  postgres:
+    profiles: ["postgres"]
+    image: ${POSTGRES_IMAGE}
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_PASSWORD: *pg-password
+      PBMS_DB_PASSWORD: ${PBMS_DB_PASSWORD}
+    volumes:
+      - ./compose-init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_HOST_PORT}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    profiles: ["redis"]
+    image: ${REDIS_IMAGE}
+    ports:
+      - "${PORT_REDIS}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  odoo:
+    <<: *host-gateway
+    profiles: ["odoo"]
+    image: ${DOCKER_IMAGE_ODOO}
+    environment:
+      ODOO_DATABASE_HOST: postgres
+      ODOO_DATABASE_PORT_NUMBER: "5432"
+      ODOO_DATABASE_USER: ${DB_USER_PBMS}
+      ODOO_DATABASE_PASSWORD: ${PBMS_DB_PASSWORD}
+      ODOO_DATABASE_NAME: ${DB_NAME_PBMS}
+      ODOO_PASSWORD: ${ODOO_ADMIN_PASSWORD}
+      ODOO_LIST_DB: "False"
+      ODOO_SERVER_WIDE_MODULES: web,queue_job
+      ODOO_BOOTSTRAP_MODULES: ${ODOO_BOOTSTRAP_MODULES}
+      ODOO_SKIP_BOOTSTRAP: "no"
+      ODOO_SKIP_MODULES_UPDATE: "yes"
+      ODOO_WORKERS: "0"
+      WAIT_FOR_POSTGRES: "60"
+      ODOO_VOLUME_DIR: /var/lib/odoo
+      ODOO_DATA_DIR: /var/lib/odoo/data
+    volumes:
+      - odoo-data:/var/lib/odoo
+    ports:
+      - "${PORT_ODOO}:8069"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/login')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 180s
+
+  staff-api:
+    <<: *host-gateway
+    profiles: ["staff-api"]
+    image: ${DOCKER_IMAGE_STAFF_API}
+    environment:
+      <<: [*bgtask-db-env, *registry-adapter-env]
+      STAFF_PORTAL_API_APP_HOST: "0.0.0.0"
+      STAFF_PORTAL_API_APP_PORT: "8000"
+      COMMON_APP_HOST: "0.0.0.0"
+      COMMON_APP_PORT: "8000"
+      STAFF_PORTAL_API_AUTH_ENABLED: "false"
+      STAFF_PORTAL_API_OPENAPI_ROOT_PATH: "/"
+      STAFF_PORTAL_API_CORS_ALLOW_ORIGINS: '["*"]'
+      BG_TASK_HOST: "0.0.0.0"
+      BG_TASK_PORT: "8000"
+      BG_TASK_WORKER_TYPE: gunicorn
+      BG_TASK_NO_OF_WORKERS: "2"
+    ports:
+      - "${PORT_STAFF_API}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  celery-worker:
+    <<: *host-gateway
+    profiles: ["celery-worker"]
+    image: ${DOCKER_IMAGE_CELERY}
+    environment:
+      <<: *registry-adapter-env
+      CELERY_APP: openg2p_bg_task_celery_workers.main.celery_app
+      CELERY_OPTS: worker -Q bg_task_worker_queue --loglevel=info --concurrency=2
+      BG_TASK_CELERY_WORKERS_CELERY_BROKER_URL: ${REDIS_URL}
+      BG_TASK_CELERY_WORKERS_CELERY_BACKEND_URL: ${REDIS_URL}
+      BG_TASK_CELERY_WORKERS_BATCH_SIZE: "500"
+      BG_TASK_CELERY_WORKERS_WORKER_MAX_ATTEMPTS: "5"
+      BG_TASK_CELERY_WORKERS_G2P_BRIDGE_BASE_URL: ${BRIDGE_API_URL}
+      BG_TASK_CELERY_WORKERS_DB_DRIVER: postgresql
+      BG_TASK_CELERY_WORKERS_DB_HOSTNAME: postgres
+      BG_TASK_CELERY_WORKERS_DB_PORT: "5432"
+      BG_TASK_CELERY_WORKERS_DB_DBNAME: ${DB_NAME_BGTASK}
+      BG_TASK_CELERY_WORKERS_DB_USERNAME: ${DB_USER_BGTASK}
+      BG_TASK_CELERY_WORKERS_DB_PASSWORD: *pg-password
+      BG_TASK_CELERY_WORKERS_DB_DRIVER_ASYNC: postgresql+asyncpg
+      BG_TASK_CELERY_WORKERS_DB_HOSTNAME_ASYNC: postgres
+      BG_TASK_CELERY_WORKERS_DB_PORT_ASYNC: "5432"
+      BG_TASK_CELERY_WORKERS_DB_DBNAME_ASYNC: ${DB_NAME_BGTASK}
+      BG_TASK_CELERY_WORKERS_DB_USERNAME_ASYNC: ${DB_USER_BGTASK}
+      BG_TASK_CELERY_WORKERS_DB_PASSWORD_ASYNC: *pg-password
+      BG_TASK_CELERY_WORKERS_DB_HOSTNAME_SR: ${REGISTRY_DB_HOST}
+      BG_TASK_CELERY_WORKERS_DB_PORT_SR: ${REGISTRY_DB_PORT}
+      BG_TASK_CELERY_WORKERS_DB_DBNAME_SR: ${REGISTRY_DB_NAME}
+      BG_TASK_CELERY_WORKERS_DB_USERNAME_SR: ${REGISTRY_DB_USER}
+      BG_TASK_CELERY_WORKERS_DB_PASSWORD_SR: ${REGISTRY_DB_PASSWORD}
+      BG_TASK_CELERY_WORKERS_DB_HOSTNAME_PBMS: postgres
+      BG_TASK_CELERY_WORKERS_DB_PORT_PBMS: "5432"
+      BG_TASK_CELERY_WORKERS_DB_DBNAME_PBMS: ${DB_NAME_PBMS}
+      BG_TASK_CELERY_WORKERS_DB_USERNAME_PBMS: ${DB_USER_PBMS}
+      BG_TASK_CELERY_WORKERS_DB_PASSWORD_PBMS: ${PBMS_DB_PASSWORD}
+      BG_TASK_CELERY_WORKERS_KEYMANAGER_AUTH_ENABLED: "false"
+      BG_TASK_CELERY_WORKERS_CRYPTO_BACKEND: local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-beat:
+    <<: *host-gateway
+    profiles: ["celery-beat"]
+    image: ${DOCKER_IMAGE_CELERY}
+    environment:
+      <<: *registry-adapter-env
+      CELERY_APP: openg2p_bg_task_celery_beat_producers.main.celery_app
+      CELERY_OPTS: worker --beat --loglevel=info --schedule=/tmp/celery-beat-schedule.db
+      BG_TASK_CELERY_BEAT_CELERY_BROKER_URL: ${REDIS_URL}
+      BG_TASK_CELERY_BEAT_CELERY_BACKEND_URL: ${REDIS_URL}
+      BG_TASK_CELERY_BEAT_PRODUCER_FREQUENCY: "20"
+      BG_TASK_CELERY_BEAT_BATCH_SIZE: "500"
+      BG_TASK_CELERY_BEAT_NO_OF_TASKS_TO_PROCESS: "4"
+      BG_TASK_CELERY_BEAT_BG_TASK_WORKER_QUEUE: bg_task_worker_queue
+      BG_TASK_CELERY_BEAT_DB_DRIVER: postgresql
+      BG_TASK_CELERY_BEAT_DB_HOSTNAME: postgres
+      BG_TASK_CELERY_BEAT_DB_PORT: "5432"
+      BG_TASK_CELERY_BEAT_DB_DBNAME: ${DB_NAME_BGTASK}
+      BG_TASK_CELERY_BEAT_DB_USERNAME: ${DB_USER_BGTASK}
+      BG_TASK_CELERY_BEAT_DB_PASSWORD: *pg-password
+      BG_TASK_CELERY_BEAT_DB_HOSTNAME_SR: ${REGISTRY_DB_HOST}
+      BG_TASK_CELERY_BEAT_DB_PORT_SR: ${REGISTRY_DB_PORT}
+      BG_TASK_CELERY_BEAT_DB_DBNAME_SR: ${REGISTRY_DB_NAME}
+      BG_TASK_CELERY_BEAT_DB_USERNAME_SR: ${REGISTRY_DB_USER}
+      BG_TASK_CELERY_BEAT_DB_PASSWORD_SR: ${REGISTRY_DB_PASSWORD}
+      BG_TASK_CELERY_BEAT_DB_HOSTNAME_PBMS: postgres
+      BG_TASK_CELERY_BEAT_DB_PORT_PBMS: "5432"
+      BG_TASK_CELERY_BEAT_DB_DBNAME_PBMS: ${DB_NAME_PBMS}
+      BG_TASK_CELERY_BEAT_DB_USERNAME_PBMS: ${DB_USER_PBMS}
+      BG_TASK_CELERY_BEAT_DB_PASSWORD_PBMS: ${PBMS_DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  odoo-data:
