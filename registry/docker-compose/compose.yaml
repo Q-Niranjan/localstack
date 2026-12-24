@@ -65,22 +65,6 @@ x-rp-version: &rp-version "1.2.0-rc.434"
 services:
   # ── Infrastructure ─────────────────────────────────────────────────────────
 
-  postgres:
-    profiles: ["postgres"]
-    image: ${POSTGRES_IMAGE}
-    command: ["postgres", "-c", "max_connections=300"]
-    environment:
-      POSTGRES_PASSWORD: *pg-password
-    volumes:
-      - ./compose-init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
-    ports:
-      - "${POSTGRES_HOST_PORT}:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
-
   keycloak:
     profiles: ["keycloak"]
     image: ${KEYCLOAK_IMAGE}
@@ -102,9 +86,6 @@ services:
       - ../config/keycloak-seed.json:/opt/keycloak/data/import/staff-realm.json:ro
     ports:
       - "${KEYCLOAK_HOST_PORT}:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/8080"]
       interval: 10s
@@ -112,16 +93,6 @@ services:
       retries: 30
       start_period: 60s
 
-  redis:
-    profiles: ["redis"]
-    image: ${REDIS_IMAGE}
-    ports:
-      - "${PORT_REDIS}:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 15
 
   minio:
     profiles: [bundled-minio]
@@ -173,11 +144,7 @@ services:
     ports:
       - "${PORT_IAM}:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
@@ -225,11 +192,6 @@ services:
       MASTER_DATA_API_AUTH_PROVIDER_API_URL: http://iam-staff-portal-api:8000
       MASTER_DATA_API_AUTH_REDIS_URL: redis://redis:6379/0
       MASTER_DATA_API_KEYCLOAK_CLIENT_ID: registry-staff-portal
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -267,8 +229,6 @@ services:
         done
         exec python /seed/load_geo_pack.py --pack "${MDS_SEED_PACK_ROOT}/${MDS_SEED_COUNTRY_PACK}"
     depends_on:
-      postgres:
-        condition: service_healthy
       master-data-api:
         condition: service_healthy
         required: false
@@ -299,8 +259,6 @@ services:
     volumes:
       - ./awe-config.yaml:/config/config.yaml:ro
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
         condition: service_healthy
     healthcheck:
@@ -331,9 +289,6 @@ services:
       PARTNER_MANAGER_DB_POOL_MAX_OVERFLOW: "2"
       PARTNER_MANAGER_CRYPTO_ALLOWED_ALGORITHMS: '["RS256","ES256","EdDSA"]'
       COMMON_AUTH_ENABLED: "false"
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
       interval: 10s
@@ -368,8 +323,6 @@ services:
       PARTNER_MANAGER_AUTH_DEFAULT_ISSUERS: '["${KEYCLOAK_LOCAL_BASE}/realms/${KEYCLOAK_REALM}"]'
       PARTNER_MANAGER_AUTH_DEFAULT_JWKS_URLS: '["http://keycloak:8080/realms/staff/protocol/openid-connect/certs"]'
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
         condition: service_healthy
       pm-partner-api:
@@ -409,8 +362,6 @@ services:
       CONSENT_MANAGER_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
       CONSENT_MANAGER_AWE_ENABLED: "false"
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
         condition: service_healthy
       pm-partner-api:
@@ -446,8 +397,6 @@ services:
       CONSENT_MANAGER_PARTNER_MGMT_API_URL: ${PM_PARTNER_URL_FROM_DOCKER}
       CONSENT_MANAGER_AWE_ENABLED: "false"
     depends_on:
-      postgres:
-        condition: service_healthy
       pm-partner-api:
         condition: service_healthy
         required: false
@@ -476,9 +425,6 @@ services:
       DB_PASSWORD: *pg-password
     volumes:
       - ./compose-id-generator.yaml:/app/config/default.yaml:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/idgenerator/health')\""]
       interval: 10s
@@ -497,11 +443,7 @@ services:
     ports:
       - "${PORT_STAFF_API}:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
       keycloak:
-        condition: service_healthy
-      redis:
         condition: service_healthy
       minio:
         condition: service_healthy
@@ -558,8 +500,6 @@ services:
       REGISTRY_PARTNER_API_MASTER_DATA_DB_POOL_MAX_OVERFLOW: "2"
       PARTNER_NO_OF_WORKERS: "2"
     depends_on:
-      postgres:
-        condition: service_healthy
       minio:
         condition: service_healthy
         required: false
@@ -621,10 +561,6 @@ services:
       CELERY_APP: "openg2p_registry_celery_worker.main.celery_app"
       CELERY_OPTS: "worker -Q registry_worker_queue --loglevel=info --concurrency=2"
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
       id-generator:
         condition: service_healthy
         required: false
@@ -654,12 +590,6 @@ services:
       REGISTRY_CELERY_BEAT_DB_POOL_MAX_OVERFLOW: "1"
       CELERY_APP: "openg2p_registry_celery_beat.main.celery_app"
       CELERY_OPTS: "worker --beat --loglevel=info --schedule=/tmp/celery-beat-schedule.db"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
   db-seed:
     profiles: ["db-seed"]
     <<: *host-gateway
@@ -835,7 +765,7 @@ services:
     ports:
       - "${PORT_AWE_UI}:8080"
     volumes:
-      - ./awe-ui-config.json:/usr/share/nginx/html/config.json:ro
+      - ../config/awe-ui-config.json:/usr/share/nginx/html/config.json:ro
     depends_on:
       awe:
         condition: service_healthy
@@ -872,3 +802,8 @@ services:
 
 volumes:
   minio-data:
+
+networks:
+  default:
+    name: openg2p-base
+    external: true

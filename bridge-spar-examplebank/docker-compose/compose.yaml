@@ -1,0 +1,200 @@
+# OpenG2P Bridge / SPAR / example bank local stack — ./run-stack.sh loads config/base-docker.json
+#
+#   ./run-stack.sh up
+x-pg-password: &pg-password ${POSTGRES_PASSWORD}
+x-host-gateway: &host-gateway
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-bridge-db-env: &bridge-db-env
+  G2P_BRIDGE_DB_DRIVER: postgresql+asyncpg
+  G2P_BRIDGE_DB_HOSTNAME: postgres
+  G2P_BRIDGE_DB_PORT: "5432"
+  G2P_BRIDGE_DB_DBNAME: ${DB_NAME_BRIDGE}
+  G2P_BRIDGE_DB_USERNAME: ${DB_USER_BRIDGE}
+  G2P_BRIDGE_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
+
+x-bridge-celery-db-env: &bridge-celery-db-env
+  G2P_BRIDGE_CELERY_WORKERS_DB_DRIVER: postgresql
+  G2P_BRIDGE_CELERY_WORKERS_DB_HOSTNAME: postgres
+  G2P_BRIDGE_CELERY_WORKERS_DB_PORT: "5432"
+  G2P_BRIDGE_CELERY_WORKERS_DB_DBNAME: ${DB_NAME_BRIDGE}
+  G2P_BRIDGE_CELERY_WORKERS_DB_USERNAME: ${DB_USER_BRIDGE}
+  G2P_BRIDGE_CELERY_WORKERS_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
+
+x-bridge-beat-db-env: &bridge-beat-db-env
+  G2P_BRIDGE_CELERY_BEAT_DB_DRIVER: postgresql
+  G2P_BRIDGE_CELERY_BEAT_DB_HOSTNAME: postgres
+  G2P_BRIDGE_CELERY_BEAT_DB_PORT: "5432"
+  G2P_BRIDGE_CELERY_BEAT_DB_DBNAME: ${DB_NAME_BRIDGE}
+  G2P_BRIDGE_CELERY_BEAT_DB_USERNAME: ${DB_USER_BRIDGE}
+  G2P_BRIDGE_CELERY_BEAT_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
+
+services:
+  spar-mapper-api:
+    <<: *host-gateway
+    profiles: ["spar-mapper-api"]
+    image: ${DOCKER_IMAGE_SPAR_MAPPER_API}
+    environment:
+      SPAR_MAPPER_PARTNER_API_HOST: "0.0.0.0"
+      SPAR_MAPPER_PARTNER_API_PORT: "8000"
+      SPAR_MAPPER_PARTNER_API_WORKER_TYPE: gunicorn
+      SPAR_MAPPER_PARTNER_API_NO_OF_WORKERS: "1"
+      SPAR_MAPPER_PARTNER_API_DB_DRIVER: postgresql+asyncpg
+      SPAR_MAPPER_PARTNER_API_DB_HOSTNAME: postgres
+      SPAR_MAPPER_PARTNER_API_DB_PORT: "5432"
+      SPAR_MAPPER_PARTNER_API_DB_DBNAME: ${DB_NAME_SPAR}
+      SPAR_MAPPER_PARTNER_API_DB_USERNAME: ${DB_USER_SPAR}
+      SPAR_MAPPER_PARTNER_API_DB_PASSWORD: ${SPAR_DB_PASSWORD}
+      SPAR_MAPPER_PARTNER_API_JWT_AUTH_ENABLED: "false"
+      SPAR_MAPPER_PARTNER_API_CRYPTO_BACKEND: local
+      SPAR_MAPPER_PARTNER_API_AUTH_ENABLED: "false"
+      SPAR_MAPPER_PARTNER_API_OPENAPI_ROOT_PATH: "/"
+    ports:
+      - "${PORT_SPAR_MAPPER}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  spar-bene-api:
+    <<: *host-gateway
+    profiles: ["spar-bene-api"]
+    image: ${DOCKER_IMAGE_SPAR_BENE_API}
+    environment:
+      G2P_SPAR_BENE_PORTAL_API_HOST: "0.0.0.0"
+      G2P_SPAR_BENE_PORTAL_API_PORT: "8000"
+      G2P_SPAR_BENE_PORTAL_API_WORKER_TYPE: gunicorn
+      G2P_SPAR_BENE_PORTAL_API_NO_OF_WORKERS: "1"
+      G2P_SPAR_BENE_PORTAL_API_DB_DRIVER: postgresql+asyncpg
+      G2P_SPAR_BENE_PORTAL_API_DB_HOSTNAME: postgres
+      G2P_SPAR_BENE_PORTAL_API_DB_PORT: "5432"
+      G2P_SPAR_BENE_PORTAL_API_DB_DBNAME: ${DB_NAME_SPAR}
+      G2P_SPAR_BENE_PORTAL_API_DB_USERNAME: ${DB_USER_SPAR}
+      G2P_SPAR_BENE_PORTAL_API_DB_PASSWORD: ${SPAR_DB_PASSWORD}
+      G2P_SPAR_BENE_PORTAL_API_AUTH_ENABLED: "false"
+      G2P_SPAR_BENE_PORTAL_API_OPENAPI_ROOT_PATH: "/"
+    ports:
+      - "${PORT_SPAR_BENE}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  example-bank:
+    <<: *host-gateway
+    profiles: ["example-bank"]
+    image: ${DOCKER_IMAGE_EXAMPLE_BANK}
+    environment:
+      EXAMPLE_BANK_HOST: "0.0.0.0"
+      EXAMPLE_BANK_PORT: "8000"
+      EXAMPLE_BANK_WORKER_TYPE: gunicorn
+      EXAMPLE_BANK_NO_OF_WORKERS: "1"
+      EXAMPLE_BANK_DB_DRIVER: postgresql+asyncpg
+      EXAMPLE_BANK_DB_HOSTNAME: postgres
+      EXAMPLE_BANK_DB_PORT: "5432"
+      EXAMPLE_BANK_DB_DBNAME: ${DB_NAME_EXAMPLE_BANK}
+      EXAMPLE_BANK_DB_USERNAME: ${DB_USER_BRIDGE}
+      EXAMPLE_BANK_DB_PASSWORD: ${BRIDGE_DB_PASSWORD}
+      EXAMPLE_BANK_CELERY_BROKER_URL: ${EXAMPLE_BANK_REDIS_URL}
+      EXAMPLE_BANK_CELERY_BACKEND_URL: ${EXAMPLE_BANK_REDIS_URL}
+      EXAMPLE_BANK_CELERY_WORKER_TASK_QUEUE: ${EXAMPLE_BANK_QUEUE}
+      EXAMPLE_BANK_SEED_TREASURY_ACCOUNT: "true"
+      EXAMPLE_BANK_TREASURY_ACCOUNT_NUMBER: ${EXAMPLE_BANK_TREASURY_ACCOUNT_NUMBER}
+      EXAMPLE_BANK_TREASURY_ACCOUNT_CURRENCY: ${EXAMPLE_BANK_TREASURY_ACCOUNT_CURRENCY}
+      EXAMPLE_BANK_TREASURY_AVAILABLE_BALANCE: ${EXAMPLE_BANK_TREASURY_AVAILABLE_BALANCE}
+      EXAMPLE_BANK_TREASURY_ACCOUNT_HOLDER_NAME: ${EXAMPLE_BANK_TREASURY_ACCOUNT_HOLDER_NAME}
+      EXAMPLE_BANK_OPENAPI_ROOT_PATH: "/"
+    ports:
+      - "${PORT_EXAMPLE_BANK}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  bridge-partner-api:
+    <<: *host-gateway
+    profiles: ["bridge-partner-api"]
+    image: ${DOCKER_IMAGE_BRIDGE_PARTNER_API}
+    environment:
+      <<: *bridge-db-env
+      G2P_BRIDGE_HOST: "0.0.0.0"
+      G2P_BRIDGE_PORT: "8000"
+      G2P_BRIDGE_WORKER_TYPE: gunicorn
+      G2P_BRIDGE_NO_OF_WORKERS: "1"
+      G2P_BRIDGE_CELERY_BROKER_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_CELERY_BACKEND_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_SIGNATURE_VALIDATION_ENABLED: "false"
+      G2P_BRIDGE_CRYPTO_BACKEND: local
+      G2P_BRIDGE_OAUTH_ENABLED: "false"
+      G2P_BRIDGE_AUTH_ENABLED: "false"
+      G2P_BRIDGE_OPENAPI_ROOT_PATH: "/"
+    ports:
+      - "${PORT_BRIDGE_API}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ping')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  celery-worker:
+    <<: *host-gateway
+    profiles: ["celery-worker"]
+    image: ${DOCKER_IMAGE_BRIDGE_CELERY}
+    environment:
+      <<: *bridge-celery-db-env
+      CELERY_APP: openg2p_g2p_bridge_celery_workers.main.celery_app
+      CELERY_OPTS: worker -Q ${BRIDGE_QUEUE} --loglevel=info --concurrency=2
+      G2P_BRIDGE_CELERY_WORKERS_CELERY_BROKER_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_CELERY_WORKERS_CELERY_BACKEND_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_CELERY_WORKERS_CELERY_TASK_QUEUE: ${BRIDGE_QUEUE}
+      G2P_BRIDGE_CELERY_WORKERS_IN_KIND_ENABLED: "false"
+      G2P_BRIDGE_CELERY_WORKERS_MAPPER_REQUEST_JWT_ENABLED: "false"
+      G2P_BRIDGE_CELERY_WORKERS_OAUTH_ENABLED: "false"
+      G2P_BRIDGE_CELERY_WORKERS_CRYPTO_BACKEND: local
+      G2P_BRIDGE_CELERY_WORKERS_MAPPER_RESOLUTION_MAX_ATTEMPTS: "3"
+      G2P_BRIDGE_MAPPER_CONNECTORS_SPAR_MAPPER_URL: http://spar-mapper-api:8000/mapper/resolve
+      G2P_BRIDGE_MAPPER_CONNECTORS_SPAR_MAPPER_API_SIGN_ENABLED: "false"
+      G2P_BRIDGE_BANK_CONNECTORS_FUNDS_AVAILABLE_CHECK_URL_EXAMPLE_BANK: http://example-bank:8000/check_funds
+      G2P_BRIDGE_BANK_CONNECTORS_FUNDS_BLOCK_URL_EXAMPLE_BANK: http://example-bank:8000/block_funds
+      G2P_BRIDGE_BANK_CONNECTORS_FUNDS_DISBURSEMENT_URL_EXAMPLE_BANK: http://example-bank:8000/initiate_payment
+      G2P_BRIDGE_BANK_CONNECTORS_BANK_SIMULATOR_CODE: ${EXAMPLE_BANK_CODE}
+      G2P_BRIDGE_CELERY_WORKERS_SPONSOR_BANK_CONFIGURATIONS: ${SPONSOR_BANK_CONFIGURATIONS}
+      G2P_BRIDGE_CELERY_WORKERS_BANK_FA_DECONSTRUCT_STRATEGY: '^account_number:(?P<account_number>.*)\.branch_code:(?P<branch_code>.*)\.bank_code:(?P<bank_code>.*)\.mobile_number:(?P<mobile_number>.*)\.email_address:(?P<email_address>.*)\.fa_type:(?P<fa_type>.*)$$'
+    depends_on:
+      spar-mapper-api:
+        condition: service_healthy
+        required: false
+      example-bank:
+        condition: service_healthy
+        required: false
+
+  celery-beat:
+    <<: *host-gateway
+    profiles: ["celery-beat"]
+    image: ${DOCKER_IMAGE_BRIDGE_CELERY}
+    environment:
+      <<: *bridge-beat-db-env
+      CELERY_APP: openg2p_g2p_bridge_celery_beat_producers.main.celery_app
+      CELERY_OPTS: worker --beat --loglevel=info --schedule=/tmp/celery-beat-schedule.db
+      G2P_BRIDGE_CELERY_BEAT_CELERY_BROKER_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_CELERY_BEAT_CELERY_BACKEND_URL: ${BRIDGE_REDIS_URL}
+      G2P_BRIDGE_CELERY_BEAT_CELERY_WORKER_TASK_QUEUE: ${BRIDGE_QUEUE}
+      G2P_BRIDGE_CELERY_BEAT_IN_KIND_ENABLED: "false"
+      G2P_BRIDGE_CELERY_BEAT_MAPPER_RESOLVE_FREQUENCY: "10"
+      G2P_BRIDGE_CELERY_BEAT_FUNDS_AVAILABLE_CHECK_FREQUENCY: "10"
+      G2P_BRIDGE_CELERY_BEAT_FUNDS_BLOCKED_FREQUENCY: "10"
+      G2P_BRIDGE_CELERY_BEAT_FUNDS_DISBURSEMENT_FREQUENCY: "10"
+      G2P_BRIDGE_CELERY_BEAT_NO_OF_TASKS_TO_PROCESS: "2"
+
+networks:
+  default:
+    name: openg2p-base
+    external: true

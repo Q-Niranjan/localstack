@@ -1,115 +1,40 @@
-# OpenG2P local stack
+# OpenG2P localstack
 
-Edit `config/*.json`, then run `./run-stack.sh`.
+Run the OpenG2P stack locally to explore its features, or contribute to the project using this repo.
+
+Local Docker stacks for OpenG2P. Each product can start on its own.
 
 ```
-config/base-docker.json         # images, ports, secrets, docker | local | false
-config/extension-docker.json    # registry profile: farmer | reference
-config/master-data-seed.json    # country pack for Master Data
-config/iam-seed.json            # IAM roles and permissions
-config/keycloak-seed.json       # Keycloak realm, clients, users
+base/                         shared Postgres and Redis
+registry/                     registry, IAM, Keycloak, Master Data
+pbms/                         PBMS Odoo and staff API
+bridge-spar-examplebank/      Bridge, SPAR, example bank
+clean.sh                      stop and remove every localstack container and volume
 ```
 
-## Service modes (`config/base-docker.json`)
+`base` starts Postgres and Redis only. Each product `up` starts base if needed, creates that product's databases if missing, then starts its own services.
 
-Set each name under `services.optional` to one of these values:
-
-| Value | Meaning |
-|-------|---------|
-| **`docker`** | `./run-stack.sh up` starts the container. |
-| **`local`** | No container. `up` writes `.local/<name>.env`. You start the process on the host. |
-| **`false`** | Service is off. |
-
-Current defaults:
-
-| Service | Mode |
-|---------|------|
-| all `services.optional` entries | **`docker`** |
-
-`services.required` (`postgres`, `redis`, `keycloak`, `iam-staff-portal-api`, `iam-seed`, `staff-edge`) always run in Docker.
-
-After changing a mode, run `./run-stack.sh up` again.
-
-## Start
+Any stack can start first:
 
 ```bash
-echo '127.0.0.1 keycloak' | sudo tee -a /etc/hosts
-
-./run-stack.sh check-images
-./run-stack.sh up                 # start Docker services; print URLs
-./run-stack.sh urls               # print URLs again
-./run-stack.sh down               # stop containers; host processes keep running
-./run-stack.sh reset              # down + delete volumes
+cd base && ./run-stack.sh up
+cd registry && ./run-stack.sh up
+cd pbms && ./run-stack.sh up
+cd bridge-spar-examplebank && ./run-stack.sh up
 ```
 
-Default: every optional service runs in Docker.
+| Command | Meaning |
+|---------|---------|
+| `up` | start |
+| `down` | stop containers; keep containers and data |
+| `reset` | remove that stack's containers and data |
+| `./clean.sh` | remove every localstack container and volume |
 
-## Local staff-api and staff-ui
+## Readmes
 
-Migrate once after `up` or `reset`. Without migrate, APIs fail with `relation "..." does not exist`.
-
-```bash
-cd workspace/registry-platform/apis/openg2p-registry-staff-api
-source ../.venv/bin/activate
-export REGISTRY_EXTENSION_MODULE=openg2p_registry_farmer_extension
-python3 -m openg2p_registry_staff_api.main migrate
-uvicorn openg2p_registry_staff_api.main:app --host 0.0.0.0 --port 18082 --reload
-```
-
-```bash
-cd workspace/registry-platform/ui/staff-ui
-npm run dev                       # http://localhost:3000
-```
-
-## Seed
-
-Run seed **after** staff-api migrate. `./run-stack.sh seed` re-runs Docker seeds (`iam-seed`, `master-data-seed`). Local `db-seed` is started separately.
-
-```bash
-# Docker seeds:
-#   iam-seed          IAM applications, roles, permissions
-#   master-data-seed  country pack from master-data-seed.json
-#                     geo + code lists + sample people
-./run-stack.sh seed
-
-# Registry seed (local db-seed image):
-#   register / intake metadata, languages, themes, templates
-#   sample farmers from Master Data sample people
-#     ETH pack: 21 individuals, 6 households, lands, livestock
-#     XKM pack: no sample people; farmer sample load will fail
-#   profile images and templates into MinIO
-#   AWE approval policies + callback secret
-./run-stack.sh run db-seed
-```
-
-Master Data pack (`config/master-data-seed.json`):
-
-| Key | Meaning |
-|-----|---------|
-| `countryPack` | `ETH` for sample farmers; `XKM` is geography only |
-| `load` | `geo,codelists,samples` |
-| `domains` | extra lists, e.g. `agriculture` |
-
-Published Master Data versions are immutable. To change country pack, `./run-stack.sh reset`, then `up`, migrate, and seed again.
-
-## URLs
-
-`./run-stack.sh urls` prints the grouped local stack summary: infrastructure, UIs, API docs, seeds, and default credentials.
-
-| UI | URL |
-|----|-----|
-| Staff UI | http://localhost:3000 |
-| Login callback (nginx) | http://localhost:3080 |
-| IAM UI | http://localhost:3012 |
-| Master Data UI | http://localhost:3010 |
-| AWE admin UI | http://localhost:3011 |
-| Keycloak | http://localhost:8080 |
-
-Use `localhost`, not `127.0.0.1`, so the login cookie is shared.
-
-## Notes
-
-- IAM image `1.4.2` needs matching `iam-core` `1.4.2` in local staff-api.
-- Keycloak seed creates staff users `admin`, `elon.musk`, `sam.altman`, `alex.carter`, and `nina.patel`. After a Keycloak seed change, `./run-stack.sh reset` then `up` so the realm re-imports.
-- MinIO API is on `ports.minio` (`19000`).
-- `awe` and `awe-ui` must both be `docker` or both `local`.
+| Folder | Readme |
+|--------|--------|
+| base | [base/README.md](base/README.md) |
+| registry | [registry/README.md](registry/README.md) |
+| pbms | [pbms/README.md](pbms/README.md) |
+| bridge-spar-examplebank | [bridge-spar-examplebank/README.md](bridge-spar-examplebank/README.md) |

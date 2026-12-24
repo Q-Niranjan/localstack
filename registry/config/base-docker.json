@@ -3,8 +3,6 @@
   "minioBundled": true,
   "minioEndpoint": "host.docker.internal:9000",
   "images": {
-    "postgres": "postgres:16-alpine",
-    "redis": "redis:7-alpine",
     "minio": "openg2p/minio:2023.12.23-debian-11-r2",
     "keycloak": "quay.io/keycloak/keycloak:24.0",
     "iamStaffApi": "openg2p/iam-staff-portal-api:1.4.2",
@@ -20,8 +18,6 @@
     "idGenerator": "openg2p/openg2p-id-generator:1.1.2"
   },
   "ports": {
-    "postgres": 15432,
-    "redis": 16379,
     "keycloak": 8080,
     "iam": 18081,
     "masterData": 18094,
@@ -42,10 +38,8 @@
     "iamUi": 3012
   },
   "services": {
-    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it in a terminal on the host, false = off. staff-edge is the only nginx (ports.edge) and receives the IAM login callback; Staff UI runs on ports.staffUi.",
+    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it in a terminal on the host, false = off. Postgres and Redis run in localstack/base. staff-edge is the only nginx (ports.edge) and receives the IAM login callback; Staff UI runs on ports.staffUi.",
     "required": {
-      "postgres": true,
-      "redis": true,
       "keycloak": true,
       "iam-staff-portal-api": true,
       "iam-seed": true,
@@ -72,7 +66,6 @@
     }
   },
   "secrets": {
-    "postgresPassword": "admin",
     "minioUser": "minioadmin",
     "minioPassword": "minioadmin",
     "keycloakAdmin": "admin",

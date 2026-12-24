@@ -1,0 +1,57 @@
+{
+  "projectName": "openg2p-bridge-spar-examplebank",
+  "images": {
+    "bridgePartnerApi": "openg2p/openg2p-bridge-partner-api:develop",
+    "bridgeCelery": "openg2p/openg2p-bridge-celery:develop",
+    "exampleBank": "openg2p/openg2p-bridge-example-bank-api:develop",
+    "sparMapperApi": "openg2p/openg2p-spar-mapper-partner-api:develop",
+    "sparBeneApi": "openg2p/openg2p-spar-bene-portal-api:develop"
+  },
+  "ports": {
+    "_comment": "Host ports only. Shared Postgres/Redis ports are in localstack/base/config/config.json. PBMS expects Bridge at 18002.",
+    "bridgeApi": 18002,
+    "exampleBank": 18003,
+    "sparMapper": 18004,
+    "sparBene": 18005
+  },
+  "services": {
+    "_comment": "required = always Docker. optional: \"docker\" = container, \"local\" = you run it on the host, false = off. Postgres and Redis run in localstack/base.",
+    "required": {},
+    "optional": {
+      "bridge-partner-api": "docker",
+      "celery-worker": "docker",
+      "celery-beat": "docker",
+      "example-bank": "docker",
+      "spar-mapper-api": "docker",
+      "spar-bene-api": "docker"
+    }
+  },
+  "secrets": {
+    "bridgeDbPassword": "bridgepass",
+    "sparDbPassword": "password"
+  },
+  "database": {
+    "bridgeUser": "bridgeuser",
+    "bridgeName": "g2pbridgedb",
+    "exampleBankName": "examplebankdb",
+    "sparUser": "sparuser",
+    "sparName": "spardb"
+  },
+  "redisDb": {
+    "bridge": 2,
+    "exampleBank": 3
+  },
+  "queues": {
+    "bridge": "g2p_bridge_queue",
+    "exampleBank": "example_bank_queue"
+  },
+  "exampleBank": {
+    "bankCode": "EXAMPLE-BANK",
+    "treasuryAccountNumber": "1000000001",
+    "treasuryAccountCurrency": "USD",
+    "treasuryAvailableBalance": "100000000",
+    "treasuryAccountHolderName": "Program Treasury",
+    "programAccountType": "CHECKING",
+    "programAccountBranchCode": "MAIN"
+  }
+}

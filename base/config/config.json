@@ -1,0 +1,21 @@
+{
+  "projectName": "openg2p-base",
+  "network": "openg2p-base",
+  "images": {
+    "postgres": "postgres:16-alpine",
+    "redis": "redis:7-alpine"
+  },
+  "ports": {
+    "postgres": 15432,
+    "redis": 16379
+  },
+  "secrets": {
+    "postgresPassword": "admin"
+  },
+  "redisDb": {
+    "registry": 0,
+    "pbms": 1,
+    "bridge": 2,
+    "exampleBank": 3
+  }
+}
